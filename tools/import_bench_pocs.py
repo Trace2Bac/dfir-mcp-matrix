@@ -19,6 +19,8 @@ COLS = ["문제ID", "사례ID", "서버", "방법", "수준", "커밋", "결과"
 LEVEL = {"mcp": "MCP 연결", "function": "함수 직접 호출"}
 RESULT = {"reproduced": "재현됨", "not reproduced": "재현 안 됨"}
 REALISM = {"common": "흔함", "possible": "생길 수 있음"}
+# bench에서 짧은 이름을 쓰는 서버(Docker 이미지 이름은 소문자, MCP 도구 이름은 64자 제한) → 매트릭스 서버 이름
+SERVER_NAME = {"cyber-incident-triage": "Cyber-Incident-Investigation-and-Triage-MCP-Server", "savvydfir-mcp": "SAVVYDFIR-MCP", "camel": "Camel", "mcp-dfir": "mcp_dfir", "wireshark-mcp": "Wireshark-MCP", "volpilot": "VolPilot", "wiremcp": "WireMCP", "myirteam": "MyIRTeam"}
 
 
 def is_poc_link(url):
@@ -66,6 +68,7 @@ def main():
                     if not os.path.exists(f):
                         continue
                     r = json.load(open(f, encoding="utf-8"))
+                    r["server"] = SERVER_NAME.get(r["server"], r["server"])
                     where = case_ch.get(r["case_id"])
                     poc = open(os.path.join(pdir, server, case, "poc.yaml"), encoding="utf-8").read()
                     if re.search(r"^realism:\s*forced\s*$", poc, re.M):
