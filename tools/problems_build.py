@@ -29,9 +29,9 @@ heads = read_ch("headings.csv")
 probs = read_ch("problems.csv")
 finds = read_ch("findings.csv")
 vers = read_opt("verifications.csv"); servers = read("servers.csv")
-# 판정은 관찰됨 / 문제 없음 / 판단 불가이고, 줄이 없으면 기능 없음이다. 판단 불가 줄은 확인 안 함으로 보인다.
-# 아직 문제 없음·판단 불가 줄을 적지 않은 장(관찰된 사례만 있는 장)은 기능 유무를 따지지 않고 근거가 없는 서버를 "관찰되지 않음"으로 둔다
-judged = {d for d in CH if any(r["판정"] in ("문제 없음", "판단 불가") for r in read(os.path.join(d, "findings.csv")))}
+# 판정은 관찰됨 / 문제 없음이고, 줄이 없으면 기능 없음이다. 모든 칸을 확인한다는 가정이라 확인 안 함은 두지 않는다.
+# 아직 문제 없음 줄을 적지 않은 장(관찰된 사례만 있는 장)은 기능 유무를 따지지 않고 근거가 없는 서버를 "관찰되지 않음"으로 둔다
+judged = {d for d in CH if any(r["판정"] == "문제 없음" for r in read(os.path.join(d, "findings.csv")))}
 obs_only = {p["문제ID"] for d in CH if d not in judged for p in read(os.path.join(d, "problems.csv"))}
 snapshots = read_opt("snapshots.csv")
 
@@ -71,13 +71,13 @@ repo = {s["서버"]: (s["저장소"], base[s["서버"]]["커밋"]) for s in serv
 snap_key = {(sn["서버"], sn["커밋"]): sn for sn in snapshots}
 
 # 근거(findings.csv) 한 줄은 한 커밋에서 본 근거 하나다. 판정은 관찰됨이나 문제 없음만 적고,
-# 스냅샷 범위 안에서 줄이 없는 문제는 기능 없음, 범위 밖은 확인 안 함으로 계산한다
+# 스냅샷 범위 안에서 줄이 없는 문제는 기능 없음이다. 범위 밖 칸은 두지 않는다(아래에서 멈춘다)
 rows_at = C.defaultdict(list)
 for f in finds:
     sn = snap_key.get((f["서버"], f["커밋"]))
     if not sn:
         sys.exit(f"findings.csv: {f['서버']} {f['커밋'][:7]}에 해당하는 스냅샷이 없다")
-    if f["문제ID"] not in prob or f["판정"] not in ("관찰됨", "문제 없음", "판단 불가"):
+    if f["문제ID"] not in prob or f["판정"] not in ("관찰됨", "문제 없음"):
         sys.exit(f"findings.csv: 잘못된 줄 {f['서버']} {f['문제ID']} {f['판정']}")
     if f["문제ID"] not in sn["covers"]:
         sys.exit(f"findings.csv: {f['문제ID']}는 {f['서버']} {f['커밋'][:7]} 스냅샷의 범위 밖이다")
@@ -108,6 +108,10 @@ def status(pid, x):
     return {"state": last["state"], "snap": last["snap"], "est": last["est"]}
 
 ST = {(pid, x): status(pid, x) for pid in prob for x in repo}
+# 모든 칸을 확인한다는 가정이라 확인 안 함은 두지 않는다. 범위 밖 칸이 생기면 스냅샷 범위나 판정을 먼저 채운다.
+_unk = sorted(f"{pid} {x}" for (pid, x), st in ST.items() if st["state"] == "확인 안 함")
+if _unk:
+    sys.exit("확인 안 함 칸이 있다(스냅샷 범위 밖): " + ", ".join(_unk[:20]) + (" ..." if len(_unk) > 20 else ""))
 evidence = C.defaultdict(list)  # 문제 → 페이지에 싣는 근거 줄. 관찰됨만 싣고 문제 없음의 코드는 싣지 않는다
 for f in finds:
     if f["판정"] == "관찰됨":

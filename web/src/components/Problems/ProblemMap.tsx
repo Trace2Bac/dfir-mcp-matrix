@@ -69,7 +69,7 @@ function layout(data: ProblemsData) {
   return { cols, groups, chapters, width: x };
 }
 
-type Hover = { col: number; row: number | null; x: number; y: number } | null;
+type Hover = { col: number; row: number | null; x: number; y: number } | null; // x, y: viewport position
 
 // 첫 화면의 지도: 줄은 서버, 열은 문제(장 → 항목 → 소제목 차례)다. 칸은 그 서버의 마지막 판정이다
 export function ProblemMapView({ data }: { data: ProblemsData }) {
@@ -104,8 +104,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
     const ci = cols.findIndex(c => p.x >= mapX + c.x - 0.5 && p.x < mapX + c.x + STEP - 0.5);
     if (ci < 0 || p.y < BAND_H + ID_H) return setHover(null);
     const ri = p.y >= top ? Math.floor((p.y - top) / ROW) : null;
-    const rect = wrapRef.current!.getBoundingClientRect();
-    setHover({ col: ci, row: ri !== null && ri < servers.length ? ri : null, x: e.clientX - rect.left, y: e.clientY - rect.top });
+    setHover({ col: ci, row: ri !== null && ri < servers.length ? ri : null, x: e.clientX, y: e.clientY });
   };
   const onClick = () => {
     if (!hover) return;
@@ -161,7 +160,6 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
           <i className={styles.lgObs} /> 관찰됨
           <i className={styles.lgScope} /> 문제 없음
           <i className={styles.lgEst} /> 문제 없음(추정)
-          <i className={styles.lgUnk} /> 확인 안 함
           <i className={styles.lgNone} /> 기능 없음
         </span>
       </div>
@@ -176,12 +174,6 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
           onClick={onClick}
           style={{ cursor: hover ? 'pointer' : 'default' }}
         >
-          <defs>
-            <pattern id="unk-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="4" height="4" className={styles.cNone} />
-              <line x1="0" y1="0" x2="0" y2="4" className={styles.hatchLine} />
-            </pattern>
-          </defs>
           {/* 장 띠 */}
           {chapters.map(ch => (
             <g key={ch.axis} opacity={dim(ch.axis) ? 0.25 : 1}>
@@ -235,7 +227,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
                 {cols.map(c => {
                   const st = c.st[s.name];
                   const op = dim(c.axis) ? 0.15 : 1;
-                  const cls = !st ? styles.cNone : st.s === 'ok' ? (st.est ? styles.cEst : styles.cScope) : st.s === 'unk' ? styles.cUnk : undefined;
+                  const cls = !st ? styles.cNone : st.s === 'ok' ? (st.est ? styles.cEst : styles.cScope) : undefined;
                   return (
                     <rect key={c.id} x={mapX + c.x} y={y} width={CELL} height={CELL_H} rx={1.5} className={cls}
                       fill={st?.s === 'obs' ? CHAPTER_COLOR[c.axis] : undefined} opacity={op} />
@@ -263,9 +255,13 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         {hc && (
           <div
             className={styles.tip}
+            // Fixed to the viewport so the map's scroll box does not clip it; in the
+            // lower half of the window it opens above the pointer.
             style={{
-              left: Math.min(hover!.x + 14, (wrapRef.current?.clientWidth ?? 0) - 330),
-              top: hover!.y + 16,
+              left: Math.max(8, Math.min(hover!.x + 14, window.innerWidth - 330)),
+              ...(hover!.y > window.innerHeight / 2
+                ? { bottom: window.innerHeight - hover!.y + 12 }
+                : { top: hover!.y + 16 }),
             }}
           >
             <div className={styles.tipHead}>
@@ -287,7 +283,6 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
                 {(() => {
                   const st = hc.st[hs.name];
                   if (!st) return '기능 없음';
-                  if (st.s === 'unk') return '확인 안 함';
                   const name = st.s === 'obs' ? '관찰됨' : st.est ? '문제 없음(추정)' : '문제 없음';
                   return `${name} · ${st.commit} (${st.date})`;
                 })()}
