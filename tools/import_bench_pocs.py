@@ -4,9 +4,11 @@ python tools/import_bench_pocs.py <dfir-mcp-bench 저장소 경로> [ch2,ch4 ...
 
 장을 적으면 그 장의 verifications.csv만 다시 쓴다(장마다 맡은 사람이 자기 장만 가져올 수 있게).
 
-bench의 pocs/<문제ID>/<서버>/<사례ID>/runs/<커밋>/result.json 가운데 Docker 이미지에서 돌린 것(image가 있는 것)만
-가져온다. poc.yaml의 realism이 forced(억지)인 PoC는 가져오지 않는다(그 사례는 매트릭스에서 뺀다). 사례ID가 근거(findings.csv)에 있고, 실행한 커밋이 그 서버의 기준 커밋과 같아야 한다.
-이 스크립트가 넣은 줄(근거가 bench의 pocs/를 가리키는 줄)만 지우고 다시 쓰며, 사람이 적은 줄은 그대로 둔다.
+bench의 pocs/<문제ID>/<서버>/<사례ID>/runs/<커밋>/result.json 가운데 Docker 이미지에서 돌린 것(image가 있는 것)과
+manual-pocs/<문제ID>/<서버>/<사례ID>/의 결과(bench 실행기를 Docker 밖에서 돌린 PoC, image가 비어 있음)를 가져온다.
+manual-pocs의 줄은 메모에 Docker 밖에서 돌렸다고 적는다. 같은 사례ID가 두 폴더에 있으면 가져오지 않고 알린다.
+poc.yaml의 realism이 forced(억지)인 PoC는 가져오지 않는다(그 사례는 매트릭스에서 뺀다). 사례ID가 근거(findings.csv)에 있고, 실행한 커밋이 그 서버의 기준 커밋과 같아야 한다.
+이 스크립트가 넣은 줄(근거가 bench 사이트의 PoC 화면이거나 bench 저장소의 pocs/, manual-pocs/를 가리키는 줄)만 지우고 다시 쓰며, 사람이 적은 줄은 그대로 둔다.
 근거 링크는 bench 사이트의 그 사례 PoC 화면(한국어)이다. 결과를 bench에 커밋하고 올린 뒤에 돌린다.
 """
 import csv, json, os, re, subprocess, sys
@@ -19,17 +21,43 @@ COLS = ["문제ID", "사례ID", "서버", "방법", "수준", "커밋", "결과"
 LEVEL = {"mcp": "MCP 연결", "function": "함수 직접 호출"}
 RESULT = {"reproduced": "재현됨", "not reproduced": "재현 안 됨"}
 REALISM = {"common": "흔함", "possible": "생길 수 있음"}
+TOPS = ("pocs", "manual-pocs")  # manual-pocs는 bench 실행기를 Docker 밖에서 돌린 PoC
 # bench에서 짧은 이름을 쓰는 서버(Docker 이미지 이름은 소문자, MCP 도구 이름은 64자 제한) → 매트릭스 서버 이름
 SERVER_NAME = {"cyber-incident-triage": "Cyber-Incident-Investigation-and-Triage-MCP-Server", "savvydfir-mcp": "SAVVYDFIR-MCP", "camel": "Camel", "mcp-dfir": "mcp_dfir", "wireshark-mcp": "Wireshark-MCP", "volpilot": "VolPilot", "wiremcp": "WireMCP", "myirteam": "MyIRTeam"}
 
 
 def is_poc_link(url):
-    """이 스크립트가 넣은 근거인가(bench 사이트의 PoC 화면, 또는 예전 형식인 bench 저장소의 pocs/ 폴더)"""
-    return url.startswith(SITE_URL + "/") or (url.startswith(f"{REPO_URL}/tree/") and "/pocs/" in url)
+    """이 스크립트가 넣은 근거인가(bench 사이트의 PoC 화면, 또는 예전 형식인 bench 저장소의 pocs/, manual-pocs/ 폴더)"""
+    return url.startswith(SITE_URL + "/") or (url.startswith(f"{REPO_URL}/tree/") and ("/pocs/" in url or "/manual-pocs/" in url))
 
 
 def read(path):
     return list(csv.DictReader(open(path, encoding="utf-8"))) if os.path.exists(path) else []
+
+
+def poc_dirs(bench):
+    """(폴더 이름, 사례 폴더) 목록. 같은 사례ID가 두 폴더에 있으면 둘 다 빼고 알린다."""
+    found, clash = {}, set()
+    for top in TOPS:
+        root = os.path.join(bench, top)
+        if not os.path.isdir(root):
+            continue
+        for problem in sorted(os.listdir(root)):
+            pdir = os.path.join(root, problem)
+            if problem.startswith("_") or not os.path.isdir(pdir):
+                continue
+            for server in sorted(os.listdir(pdir)):
+                sdir = os.path.join(pdir, server)
+                if not os.path.isdir(sdir):
+                    continue
+                for case in sorted(os.listdir(sdir)):
+                    cdir = os.path.join(sdir, case)
+                    if not os.path.isdir(os.path.join(cdir, "runs")):
+                        continue
+                    if case in found:
+                        clash.add(case)
+                    found.setdefault(case, []).append((top, cdir))
+    return [(top, cdir) for case, hits in found.items() if case not in clash for top, cdir in hits], sorted(clash)
 
 
 def main():
@@ -37,9 +65,9 @@ def main():
         sys.exit(__doc__)
     bench = sys.argv[1]
     only = set(sys.argv[2].split(",")) if len(sys.argv) == 3 else None
-    dirty = subprocess.run(["git", "-C", bench, "status", "--porcelain", "pocs"], capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "-C", bench, "status", "--porcelain", *TOPS], capture_output=True, text=True).stdout.strip()
     if dirty:
-        sys.exit("bench의 pocs/에 커밋하지 않은 변경이 있다. 결과를 커밋하고 올린 뒤에 돌린다(근거 링크가 bench 사이트의 화면을 가리킨다).")
+        sys.exit("bench의 pocs/나 manual-pocs/에 커밋하지 않은 변경이 있다. 결과를 커밋하고 올린 뒤에 돌린다(근거 링크가 bench 사이트의 화면을 가리킨다).")
 
     base = {}
     for s in read(os.path.join(DATA, "snapshots.csv")):
@@ -53,45 +81,44 @@ def main():
 
     rows = {ch: [] for ch in chapters}
     skipped = []
-    root = os.path.join(bench, "pocs")
-    for problem in sorted(os.listdir(root)):
-        pdir = os.path.join(root, problem)
-        if not os.path.isdir(pdir):
-            continue
-        for server in sorted(os.listdir(pdir)):
-            for case in sorted(os.listdir(os.path.join(pdir, server))):
-                runs = os.path.join(pdir, server, case, "runs")
-                if not os.path.isdir(runs):
-                    continue
-                for commit in sorted(os.listdir(runs)):
-                    f = os.path.join(runs, commit, "result.json")
-                    if not os.path.exists(f):
-                        continue
-                    r = json.load(open(f, encoding="utf-8"))
-                    r["server"] = SERVER_NAME.get(r["server"], r["server"])
-                    where = case_ch.get(r["case_id"])
-                    poc = open(os.path.join(pdir, server, case, "poc.yaml"), encoding="utf-8").read()
-                    if re.search(r"^realism:\s*forced\s*$", poc, re.M):
-                        skipped.append((r["case_id"], "PoC가 억지(forced)라 사례에서 뺄 대상"))
-                    elif not r.get("image"):
-                        skipped.append((r["case_id"], "Docker 밖에서 돌린 결과"))
-                    elif not where or where[1:] != (r["problem"], r["server"]):
-                        skipped.append((r["case_id"], "근거에 없는 사례ID"))
-                    elif r["commit"] != base.get(r["server"]):
-                        skipped.append((r["case_id"], "기준 커밋이 아닌 결과"))
-                    else:
-                        memo = [f"재현 {r.get('reproduced_runs', '')}".strip()]
-                        if r.get("realism"):
-                            memo.append(f"조건 {REALISM.get(r['realism'], r['realism'])}")
-                        if r.get("coverage") and r["coverage"] != "full":
-                            memo.append("일부만 보임: " + r["coverage"].removeprefix("partial: "))
-                        rows[where[0]].append({
-                            "문제ID": r["problem"], "사례ID": r["case_id"], "서버": r["server"], "방법": "PoC",
-                            "수준": LEVEL.get(r.get("level", "mcp"), "MCP 연결"), "커밋": r["commit"],
-                            "결과": RESULT[r["result"]],
-                            "근거": f"{SITE_URL}/{case}",
-                            "메모": "; ".join(memo),
-                        })
+    dirs, clash = poc_dirs(bench)
+    for case in clash:
+        skipped.append((case, "같은 사례ID가 pocs/와 manual-pocs/에 모두 있음"))
+    for top, cdir in dirs:
+        manual = top == "manual-pocs"
+        case = os.path.basename(cdir)
+        runs = os.path.join(cdir, "runs")
+        for commit in sorted(os.listdir(runs)):
+            f = os.path.join(runs, commit, "result.json")
+            if not os.path.exists(f):
+                continue
+            r = json.load(open(f, encoding="utf-8"))
+            r["server"] = SERVER_NAME.get(r["server"], r["server"])
+            where = case_ch.get(r["case_id"])
+            poc = open(os.path.join(cdir, "poc.yaml"), encoding="utf-8").read()
+            if re.search(r"^realism:\s*forced\s*$", poc, re.M):
+                skipped.append((r["case_id"], "PoC가 억지(forced)라 사례에서 뺄 대상"))
+            elif not r.get("image") and not manual:
+                skipped.append((r["case_id"], "Docker 밖에서 돌린 결과(manual-pocs/에 두지 않음)"))
+            elif not where or where[1:] != (r["problem"], r["server"]):
+                skipped.append((r["case_id"], "근거에 없는 사례ID"))
+            elif r["commit"] != base.get(r["server"]):
+                skipped.append((r["case_id"], "기준 커밋이 아닌 결과"))
+            else:
+                memo = [f"재현 {r.get('reproduced_runs', '')}".strip()]
+                if manual:
+                    memo.append("bench 실행기를 Docker 밖에서 돌린 manual-PoC")
+                if r.get("realism"):
+                    memo.append(f"조건 {REALISM.get(r['realism'], r['realism'])}")
+                if r.get("coverage") and r["coverage"] != "full":
+                    memo.append("일부만 보임: " + r["coverage"].removeprefix("partial: "))
+                rows[where[0]].append({
+                    "문제ID": r["problem"], "사례ID": r["case_id"], "서버": r["server"], "방법": "PoC",
+                    "수준": LEVEL.get(r.get("level", "mcp"), "MCP 연결"), "커밋": r["commit"],
+                    "결과": RESULT[r["result"]],
+                    "근거": f"{SITE_URL}/{case}",
+                    "메모": "; ".join(memo),
+                })
 
     for ch in chapters:
         if only and ch not in only:
