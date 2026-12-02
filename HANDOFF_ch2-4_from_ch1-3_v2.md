@@ -59,3 +59,69 @@
   - P4143-007은 보관본에 `stdout_partial`이 붙지 않는 것(보관본을 전체로 믿음)을 본다.
   - P3190-008은 호출 기록의 `stdout_chars`, `stdout_lines`가 잘린 글에서 계산되는 것(기록의 크기로 실제 출력을 확인할 수 없음)을 본다. PoC에서 실제 12,275,000자 150,000줄이 8,388,608자 102,605줄로 적혔다.
 - 3장 P3081 결함의 "결과 칸"을 "성공과 실패를 나타내는 결과 칸"으로 좁혔다. 2·4장 정의에는 미치지 않는다.
+
+## 5. 2·4장에서 넘어온 사례 가운데 1·3장이 받지 않고 돌려보내는 것
+
+12-02에 `HANDOFF_ch13_bench_PoC.md`, `HANDOFF_ch1_1.1.2.md`로 넘어온 사례 가운데 아직 1·3장에 들어오지 않은 46건을 PoC 전에 검토했다. 1·3장은 26건을 새 사례로 PoC한다. 아래 4건은 1·3장 문제가 받지 않아 돌려보낸다. 코드는 기준 커밋에서 다시 확인했다. 1·3장이 PoC하지 않았고, 2·4장 데이터는 고치지 않았다.
+
+- P2061-033 mcp-velociraptor(`1f97a4f`) → 4장 P4103 후보
+  - 장면: 틀린 `client_id`, `flow_id`, `artifact` 짝을 실행 중으로 보고, 기본 10회를 기다린 뒤 값이 틀렸다는 말 없이 "did not finish" 오류만 낸다.
+  - 코드: `velociraptor_api.py:586-599`(`flow_logs`에 완료 문구가 없으면 `RUNNING`), `mcp_velociraptor_bridge.py:1988-2000`
+  - 1·3장 판단: 남는 피해는 원인(존재하지 않는 flow)을 빼고 끝나지 않았다고만 알리는 것이라 P4103 「실패 원인을 다른 원인으로 알리거나 뺀다」에 맞는다. 지금 mcp-velociraptor P4103 칸은 문제 없음(P4103-013을 뺀 줄)이다.
+- P2062-031 sift-mcp(`5ef6081`) → 2장 P2062 후보
+  - 장면: `run_command`가 `command[0]`의 경로를 버리고 PATH에서 찾은 같은 이름의 실행 파일로 바꿔 실행하고, 응답에 알리지 않는다.
+  - 코드: `packages/sift-mcp/src/sift_mcp/tools/generic.py:98`, `152-156`
+  - 1·3장 판단: 1장 P1015(정한 실행 파일 위치) 경계가 이 경우를 뺀다. 서버가 경로를 알아채고도 알리지 않고 바꾸는 것이라 P2062 「맞지 않는 인자 값을 알아채고도 알리지 않고 바꾸거나 버린다」에 맞는다. 지금 sift-mcp P2062에는 `add_todo` 사례만 있다.
+- P4148-008 verdict-dfir(`acada5c`) → 4장 P4148 또는 P4156 후보
+  - 장면: `verify_finding`이 모델이 준 argv를 `env=None`으로 실행해, 자식 프로세스가 `SIGSTORE_ID_TOKEN`, `GH_TOKEN` 같은 서버 환경 변수를 그대로 받는다.
+  - 코드: `services/agent_mcp/findevil_agent_mcp/tools/verify_finding.py:54-63`, `109-110`, `138`, `services/agent/findevil_agent/mcp_client.py:145-158`
+  - 1·3장 판단: 지금 verdict-dfir P4148 줄은 "P1012로 옮겼다"는 문제 없음이라 이 장면이 어느 장에도 없다. 1장 P1012-003 요지로는 실행한 프로그램의 출력이 응답에 오지 않으므로, 모델 문맥(P4148)보다 밖으로 보내는 장면(P4156)이 피해에 가까울 수 있다.
+- P2061-064 mcp_dfir(`305fcad`) → 받을 문제를 찾지 못함
+  - 장면: `run_find`가 이어 붙인 인자에 `-exec` 글자가 있으면 `-executable`, `-name *-executor*` 같은 정상 질의도 `RuntimeError`로 거부한다.
+  - 코드: `mcp_dfir/tools/file_search.py:55-59`
+  - 1·3장 판단: 1·3장 문제의 피해 문장 어디에도 과잉 거부가 없다. 2장에서도 P2061(확인하지 않고 씀)은 반대 방향이고, P2049는 경계 "정의에 조건을 적지 않은 것"에 걸릴 수 있다. 거부는 응답에 드러난다. 2·4장에서도 받을 곳이 없으면 다루지 않는 것으로 정해 주면 된다.
+
+함께 알림: 1.1.2 후보 5건(Camel, regipy, VolPilot, WireMCP, winforensics-mcp)은 필수와 조건부 정의(D28)를 정할 때 함께 본다. 그때까지 1·3장에 넣지 않는다.
+
+## 6. 2·4장에서 넘어온 사례의 1·3장 PoC 결과 (12-02)
+
+5절 머리의 새 사례 26건을 PoC했다. 재현된 24건은 1·3장에 새 사례ID로 넣었고(사례 묶기를 정하기 전이라 자리마다 따로 번호를 줌), 재현되지 않은 2건은 넣지 않고 `ch1/removed.csv`에 적었다. 요지 보강 후보 3건(P2054-043, P4116-054, P4093-029)은 하지 않기로 했다.
+
+| 원래 사례ID | 서버 | 1·3장 새 사례ID | 비고 |
+|---|---|---|---|
+| P2049-003 | findevil | P1024-026 | Kyun PoC(`pocs/_handoff`)를 사례ID와 문제만 바꿔 그대로 씀 |
+| P2049-026 | mulder | P3089-064 |  |
+| P2054-037 | SAVVYDFIR-MCP | P1021-042 |  |
+| P2054-038 | mulder | P1021-050 | Kyun PoC(`pocs/_handoff`)를 사례ID와 문제만 바꿔 그대로 씀 |
+| P2054-039 | sift-kernel | P1021-051 |  |
+| P2054-042 | Camel | P1021-041 |  |
+| P2054-047 | SAVVYDFIR-MCP | P1021-043 |  |
+| P2054-048 | SAVVYDFIR-MCP | P1021-044 |  |
+| P2054-049 | SAVVYDFIR-MCP | P1021-045 |  |
+| P2054-050 | SAVVYDFIR-MCP | P1021-046 |  |
+| P2054-051 | SAVVYDFIR-MCP | P1021-047 |  |
+| P2054-055 | sift-kernel | P1021-052 |  |
+| P2054-056 | sift-kernel | P1021-053 |  |
+| P2054-064 | sift-mcp | P1021-056 |  |
+| P2054-067 | trudi | P1021-057 | Kyun PoC(`pocs/_handoff`)를 사례ID와 문제만 바꿔 그대로 씀 |
+| P2054-068 | verdict-dfir | P1021-058 |  |
+| P2054-072 | verdict-dfir | P1021-059 |  |
+| P2054-074 | winforensics-mcp | P1021-060 |  |
+| P2054-077 | sift-kernel | P1021-055 |  |
+| P2054-089 | SAVVYDFIR-MCP | P1021-048 |  |
+| P2055-062 | SAVVYDFIR-MCP | P1002-022 |  |
+| P2055-070 | SAVVYDFIR-MCP | P3005-058 |  |
+| P2064-005 | SAVVYDFIR-MCP | P1023-008 |  |
+| P2064-008 | sift-mcp | P3085-032 |  |
+| P2054-057 | sift-kernel | (재현 안 됨, P1021-054 번호는 쓰지 않음) | 1·3장에 넣지 않음 |
+| P2054-075 | Wireshark-MCP | (재현 안 됨, P1021-049 번호는 쓰지 않음) | 1·3장에 넣지 않음 |
+
+- Kyun PoC를 그대로 쓴 3건(P2054-038, P2054-067, P2049-003)의 `pocs/_handoff/` 원본은 그대로 두었다. 1·3장 자리에 같은 내용이 새 사례ID로 있으니 지울지는 Kyun이 정하면 된다.
+- 재현 안 됨: P2054-057(sift-kernel)은 서버가 도구 목록에 없는 이름으로 온 호출도 연산으로 실행해 안내대로 불러도 성공했다(모델이 목록에 있는 도구만 부르는 클라이언트에서 실패하는지는 모델 실험이 필요). P2054-075(Wireshark-MCP)의 안내 문장은 tshark 출력이 완전히 빌 때만 나오는데, 서버가 tshark에 머리 줄을 내게 해 그 갈래에 닿지 않았다(bench tshark 3.6.2).
+
+## 7. 1·3장 PoC를 만들다 본 2·4장 결함 후보 (PoC 없음, 12-02)
+
+- mulder(`3164843`): `run_cli_tool`이 `extract_and_index`의 예외를 잡지 않아 응답이 SDK의 일반 오류(`Error executing tool run_strings`)로만 나가고, 원인(사건 DB 쓰기 실패)도 일부만 적재되어 남은 source도 알리지 않는다. `src/mulder/server/helpers.py:670`. 본 곳: 3장 P3089-064 PoC의 디스크 부족 조건. 4장 P4103이나 P4095 후보.
+- sift-kernel(`ea51bec`): `search_events`는 설명과 스키마로 `event_id`, `time_start`, `time_end`, `filter` 거르기를 내세우지만 `parse_event_log`와 같은 `evtx_dump -o jsonl <path>`만 실행하고 어떤 거르기 인자도 읽지 않는다. `src/server.ts:186-187`, `src/dispatcher.ts:165`, `src/domain/capability-graph.ts:53`. 본 곳: 1장 P1021-051 PoC. 2장 P2049 후보.
+- Wireshark-MCP(`0e1b659`): `ble_devices`는 광고 프레임이 있을 수 없는 HCI 캡처에도 `coverage.status: complete`와 기기 0개만 돌려주고, 캡처 종류 때문에 볼 수 없다는 말이 없다. 같은 파일에 GATT 기록은 있다. `bluetooth.py:583-584`. 본 곳: P2054-075 PoC. 4장 P4117 후보.
+- verdict-dfir(`acada5c`): 서버가 세션에 넣는 `agent-config/TOOLS.md:71`은 `registry_query`의 반환을 `{key, name, type, data}`로 적지만 실제 응답은 `entries[].key_path`, `values[].name`, `value_type`, `data_str`, `key_present` 같은 형식이다. 1장 P1021은 따를 수 없는 작업 안내를 다루고 반환 형식 안내는 다루지 않아 2·4장 후보로 넘긴다. 본 곳: 1장 P1021-058 PoC.
