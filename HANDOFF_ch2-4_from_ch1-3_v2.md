@@ -125,3 +125,31 @@
 - sift-kernel(`ea51bec`): `search_events`는 설명과 스키마로 `event_id`, `time_start`, `time_end`, `filter` 거르기를 내세우지만 `parse_event_log`와 같은 `evtx_dump -o jsonl <path>`만 실행하고 어떤 거르기 인자도 읽지 않는다. `src/server.ts:186-187`, `src/dispatcher.ts:165`, `src/domain/capability-graph.ts:53`. 본 곳: 1장 P1021-051 PoC. 2장 P2049 후보.
 - Wireshark-MCP(`0e1b659`): `ble_devices`는 광고 프레임이 있을 수 없는 HCI 캡처에도 `coverage.status: complete`와 기기 0개만 돌려주고, 캡처 종류 때문에 볼 수 없다는 말이 없다. 같은 파일에 GATT 기록은 있다. `bluetooth.py:583-584`. 본 곳: P2054-075 PoC. 4장 P4117 후보.
 - verdict-dfir(`acada5c`): 서버가 세션에 넣는 `agent-config/TOOLS.md:71`은 `registry_query`의 반환을 `{key, name, type, data}`로 적지만 실제 응답은 `entries[].key_path`, `values[].name`, `value_type`, `data_str`, `key_present` 같은 형식이다. 1장 P1021은 따를 수 없는 작업 안내를 다루고 반환 형식 안내는 다루지 않아 2·4장 후보로 넘긴다. 본 곳: 1장 P1021-058 PoC.
+
+## 8. `HANDOFF_ch1-3_from_ch2-4.md`(Kyun → 1·3장, 12-02) 처리 결과 (12-03)
+
+**1절 (2·4장으로 받을 사례 2건)**: 1·3장 줄을 지웠고 `ch1|ch3/removed.csv`에 '다른 장'으로 적었다. bench PoC는 그대로 두었으니 옮겨 주면 된다.
+- P3005-020 agentic-dfir → P4107. PoC: `pocs/P3005/agentic-dfir/P3005-020`
+- P1032-017 agentic-dfir → P2049. PoC: `pocs/P1032/agentic-dfir/P1032-017`
+
+**2절 (1·3장으로 받을 사례 7건)**: 7건 모두 받았다. 사례ID는 그대로 두었고, 요지는 PoC가 보인 범위를 1장 문제 관점으로 다시 썼다. bench PoC는 1장 문제 폴더로 옮겼다(`problem` 이름표도 고침). 2·4장 줄을 지워 주면 된다.
+
+| 사례ID | 받은 문제 | bench 새 위치 | 받지 않은 부분 |
+|---|---|---|---|
+| P4095-040 sift-kernel | P1032 | `pocs/P1032/sift-kernel/P4095-040` | 없음 |
+| P4095-047 mulder | P1032 | `pocs/P1032/mulder/P4095-047` | `get_eventlog_anomalies`가 `evtx.<채널>`을 가정해 EvtxECmd가 적재한 `ez.evtx`를 읽지 못하는 부분만 받았다. 원래 요지의 다른 도구 14개, `get_deleted_files`, 없는 source를 준 `search`는 앞 단계 출력의 꼴을 가정한 것이 아니고 PoC도 없어 받지 않았다. 4장에 남길지는 정해 주면 된다 |
+| P2049-187 winforensics-mcp | P1032 | `pocs/P1032/winforensics-mcp/P2049-187` | 없음 |
+| P2049-194 winforensics-mcp | P1032 | `pocs/P1032/winforensics-mcp/P2049-194` | 기간 인자의 `ValueError`를 `except`로 삼켜 `processed`를 내는 부분(PoC 2단계)은 P1032 경계(실패를 알리지 않음) 밖이라 받지 않았다. PoC 주석의 683-688행 대신 실제로 잡는 곳은 490-491행이다 |
+| P2049-183 SAVVYDFIR-MCP | P1032 | `pocs/P1032/savvydfir-mcp/P2049-183` | 없음 |
+| P2064-010 trudi | P1027 | `pocs/P1027/trudi/P2064-010` | 없음 |
+| P2049-238 CIIT | P1021 | `pocs/P1021/cyber-incident-triage/P2049-238` | 없음. result.json으로는 kape-stub 대역을 쓴 Linux 컨테이너 실행이다(결함인 경로 자르기는 대역과 관계없음) |
+
+**3절 (1·3장 새 사례 후보 5건)**
+- sift-kernel `hash_and_lookup` → 재현되어 **P1042-018**로 넣었다. 4장 P4093-019(시간 제한으로 끊긴 실행을 성공으로 둠)와 실행기 코드가 같다. 피해가 기준값 목록이 일부만 담기는 것이라 1장에 따로 둔다.
+- sift-kernel 브라우저 처리기 재해석 → 받은 P4095-040과 결함 자리(`src/server.ts:2029`)가 같아 따로 넣지 않았다(결과 모양만 가짜 기록 한 건으로 다르다).
+- sift-mcp `run_command`의 `bash -c` → `env`, `printenv` 부분은 기존 P1014-004(거부 목록이 `command[0]`만 봄)와 같은 결함이고, `~/.vhir` 경로 부분은 실행 제한이 아니라 파일 읽기 막기라 4장 P4148-006과 같다. 넣지 않았다.
+- mulder `run_chainsaw` search 모드 → 재현되어 **P1032-020**으로 넣었다. search 출력을 hunt 탐지용 파서로 읽어, 찾은 이벤트가 규칙 이름, 시각, 채널이 빈 `informational` 항목으로 응답과 사건 DB에 실린다.
+- mulder `yara_scan_with_volatility` → 재현되어 **P1032-021**로 넣었다. 실제 메모리 이미지와 Volatility 3으로 돌렸다. 일치 32행이 `result_count` 80, 규칙 계열 36개로 세어졌고, 일치가 없는 검사도 2건으로 나왔다. 인계의 "1건이 4건"은 대역 실행 결과였고, 실제 출력에서도 같은 방식으로 부푼다.
+- 만들지 않은 두 후보에 매긴 번호(P1014-011, P1032-019)는 `ch1/removed.csv`에 적어 다시 쓰지 않는다.
+
+**4절 (문구)**: MyIRTeam P1044, sift-kernel P1042의 문제 없음 줄 문구를 고쳤다. sift-kernel P1042 칸은 P1042-018로 관찰됨이 되어 그 줄은 지웠다.
