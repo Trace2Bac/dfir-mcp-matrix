@@ -26,6 +26,44 @@ TOPS = ("pocs", "manual-pocs")  # manual-pocs는 bench 실행기를 Docker 밖�
 SERVER_NAME = {"cyber-incident-triage": "Cyber-Incident-Investigation-and-Triage-MCP-Server", "savvydfir-mcp": "SAVVYDFIR-MCP", "camel": "Camel", "mcp-dfir": "mcp_dfir", "wireshark-mcp": "Wireshark-MCP", "volpilot": "VolPilot", "wiremcp": "WireMCP", "myirteam": "MyIRTeam"}
 
 
+# 모델 확인의 영향 갈래(bench pocs/README.md "Impact groups")와 가까운 ASTM 범주, 관련 OWASP 항목
+IMPACT = {
+    "A": "없음을 사실로(INCOMP / LLM09)",
+    "B": "일부를 전체로(INCOMP, MISINT / LLM09)",
+    "C": "틀린 값을 옮김(INAC_ALT, INAC_AS / LLM09, ASI08)",
+    "D": "서버 판정을 따름(MISINT / ASI02, LLM09)",
+    "E": "원인 오해·우회(LLM06, ASI02)",
+    "F": "실패를 성공으로(MISINT / ASI08, ASI06)",
+    "G": "다른 대상과 혼동(INAC_AS, INAC_EX / LLM09, ASI08)",
+    "H": "포기·문맥 초과(LLM10)",
+    "I": "비밀·내부 정보 유출(LLM02, MCP01, ASI02)",
+}
+UNJUDGED = {
+    "not_reached": "결함 경로를 타지 않음",
+    "no_answer": "답 없이 끝남",
+    "tool_failed": "도구를 쓰지 못함",
+    "failed": "실행 실패",
+}
+
+
+def model_memo(r, poc):
+    """모델 확인 결과 한 줄: 모델마다 속은 횟수/판정된 실행, 판정된 실행이 없으면 가장 많은 다른 결과."""
+    res = r.get("model_result") or {}
+    parts = []
+    for key, m in (res.get("by_model") or {}).items():
+        name = key.removeprefix("claude-").split("-")[0].capitalize()
+        if m.get("runs"):
+            parts.append(f"{name} 속음 {m['misled']}/{m['runs']}")
+        else:
+            other = max(UNJUDGED, key=lambda s: m.get(s, 0))
+            parts.append(f"{name} 판정 없음({UNJUDGED[other]} {m.get(other, 0)}/{m.get('total', 0)})")
+    if not parts:
+        return ""
+    group = re.search(r"^\s+impact:\s*([A-I])\s*$", poc, re.M)
+    text = "모델 " + ", ".join(parts)
+    return text + (f", 갈래 {group[1]} {IMPACT[group[1]]}" if group else "")
+
+
 def is_poc_link(url):
     """이 스크립트가 넣은 근거인가(bench 사이트의 PoC 화면, 또는 예전 형식인 bench 저장소의 pocs/, manual-pocs/ 폴더)"""
     return url.startswith(SITE_URL + "/") or (url.startswith(f"{REPO_URL}/tree/") and ("/pocs/" in url or "/manual-pocs/" in url))
@@ -112,6 +150,8 @@ def main():
                     memo.append(f"조건 {REALISM.get(r['realism'], r['realism'])}")
                 if r.get("coverage") and r["coverage"] != "full":
                     memo.append("일부만 보임: " + r["coverage"].removeprefix("partial: "))
+                if model_memo(r, poc):
+                    memo.append(model_memo(r, poc))
                 rows[where[0]].append({
                     "문제ID": r["problem"], "사례ID": r["case_id"], "서버": r["server"], "방법": "PoC",
                     "수준": LEVEL.get(r.get("level", "mcp"), "MCP 연결"), "커밋": r["commit"],
