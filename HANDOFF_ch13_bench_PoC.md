@@ -23,7 +23,6 @@
 
 ## 2. 폴더와 충돌
 - PoC는 `pocs/<문제ID>/<서버>/<사례ID>/poc.yaml`, 실행 결과는 그 아래 `runs/<커밋>/`. 1·3장은 `pocs/P1xxx`, `pocs/P3xxx`만 만든다 → 2·4장과 겹치지 않는다.
-- **같이 쓰는 파일은 직접 고치지 말고 요청한다**: `runner/bench/poc.py`, `bench.sh`, `web/`, `pocs/README.md`, `servers/*`(Dockerfile, constraints). 필요한 실행기 기능이 있으면 알려 주면 한쪽에서 반영한다.
 - 브랜치를 나눠 작업하고 main을 자주 받는다.
 
 ## 3. PoC 쓰는 법
