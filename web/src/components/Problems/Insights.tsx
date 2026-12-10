@@ -16,7 +16,8 @@ function useProbs(data: ProblemsData): Prob[] {
   return useMemo(() => {
     // 사례 수: problems.json의 cases(사례 → 문제 화면 경로)에서 문제별로 센다
     const casesByProblem: Record<string, number> = {};
-    for (const path of Object.values((data as unknown as { cases?: Record<string, string> }).cases ?? {})) {
+    for (const [caseId, path] of Object.entries((data as unknown as { cases?: Record<string, string> }).cases ?? {})) {
+      if (path.split('#')[1] !== caseId) continue; // 번호를 바꾼 사례의 옛 번호(새 사례로 가는 별칭)는 세지 않는다
       const id = path.split('#')[0].split('/').pop() ?? '';
       casesByProblem[id] = (casesByProblem[id] ?? 0) + 1;
     }

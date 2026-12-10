@@ -506,6 +506,10 @@ for x in sorted(repo, key=str.lower):
         sl.append("")
     write(os.path.join(P, "servers", f"{slug_srv(x)}.mdx"), "\n".join(sl))
 
+# 번호를 바꾼 사례의 옛 사례ID도 /case/<옛 번호>가 새 사례로 가게 둔다(case_renames.csv)
+for r in read_opt("case_renames.csv"):
+    if r["새 사례ID"] in case_index and r["옛 사례ID"] not in case_index:
+        case_index[r["옛 사례ID"]] = case_index[r["새 사례ID"]]
 data = {"chapters": {ch["장"]: ch["이름"] for ch in chapters}, "servers": sorted(repo, key=str.lower), "cells": cells_json, "cases": dict(sorted(case_index.items()))}
 with open(os.path.join(DATA, "problems.json"), "w", encoding="utf-8", newline="\n") as f:
     json.dump(data, f, ensure_ascii=False, indent=1)
