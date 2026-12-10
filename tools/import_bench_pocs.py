@@ -10,6 +10,11 @@ manual-pocs의 줄은 메모에 Docker 밖에서 돌렸다고 적는다. 같은 
 poc.yaml의 realism이 forced(억지)인 PoC는 가져오지 않는다(그 사례는 매트릭스에서 뺀다). 사례ID가 근거(findings.csv)에 있고, 실행한 커밋이 그 서버의 기준 커밋과 같아야 한다.
 이 스크립트가 넣은 줄(근거가 bench 사이트의 PoC 화면이거나 bench 저장소의 pocs/, manual-pocs/를 가리키는 줄)만 지우고 다시 쓰며, 사람이 적은 줄은 그대로 둔다.
 근거 링크는 bench 사이트의 그 사례 PoC 화면(한국어)이다. 결과를 bench에 커밋하고 올린 뒤에 돌린다.
+
+패치 실험(experiments/EXP-*/, harness: poc, status: done)도 같은 장에 한 줄씩 넣는다. 사례ID는 실험이 쓴 PoC이고,
+근거는 bench 사이트의 실험 화면이다. 모델 질문이 있고 수정 후 판정한 실행이 있으면 방법은 모델 실험(수준 에이전트)이고,
+수정 전보다 수정 후에 속은 비율(놓침과 오탐)이 낮으면 영향 있음, 아니면 영향 없음이다.
+모델 질문이 없거나 수정 후 판정한 실행이 없으면 방법은 시험(수준 MCP 연결)이고, 수정 후 결함 장면이 모두 사라졌으면 통과다.
 """
 import csv, json, os, re, subprocess, sys
 
@@ -17,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "problems", "_data")
 REPO_URL = "https://github.com/Trace2Bac/dfir-mcp-bench"
 SITE_URL = "https://trace2bac.github.io/dfir-mcp-bench/ko/pocs"  # bench 사이트의 PoC 화면
+EXP_URL = "https://trace2bac.github.io/dfir-mcp-bench/ko/experiments"  # bench 사이트의 실험 화면
 COLS = ["문제ID", "사례ID", "서버", "방법", "수준", "커밋", "결과", "근거", "메모"]
 LEVEL = {"mcp": "MCP 연결", "function": "함수 직접 호출"}
 RESULT = {"reproduced": "재현됨", "not reproduced": "재현 안 됨"}
@@ -72,7 +78,76 @@ def model_memo(r, poc):
 
 def is_poc_link(url):
     """이 스크립트가 넣은 근거인가(bench 사이트의 PoC 화면, 또는 예전 형식인 bench 저장소의 pocs/, manual-pocs/ 폴더)"""
-    return url.startswith(SITE_URL + "/") or (url.startswith(f"{REPO_URL}/tree/") and ("/pocs/" in url or "/manual-pocs/" in url))
+    return url.startswith((SITE_URL + "/", EXP_URL + "/")) or (url.startswith(f"{REPO_URL}/tree/") and ("/pocs/" in url or "/manual-pocs/" in url))
+
+
+VERDICTS = ("found", "partial", "missed", "false positive")
+EXP_KO = dict(zip(VERDICTS, ("일치", "부분", "놓침", "오탐")))
+
+
+def exp_counts(edir, label):
+    """{모델: {판정: 수}} - results/<label>/<모델>/run-N/와 beyond-first-*/run-N/의 review.yaml"""
+    out = {}
+    root = os.path.join(edir, "results", label)
+    if not os.path.isdir(root):
+        return out
+    for model in sorted(os.listdir(root)):
+        if model == "poc" or not os.path.isdir(os.path.join(root, model)):
+            continue
+        c = {}
+        for dirpath, _, files in os.walk(os.path.join(root, model)):
+            if "review.yaml" not in files:
+                continue
+            m = re.search(r"verdict:\s*'?(found|partial|missed|false positive)", open(os.path.join(dirpath, "review.yaml"), encoding="utf-8").read())
+            if m:
+                c[m[1]] = c.get(m[1], 0) + 1
+        if c:
+            out[model] = c
+    return out
+
+
+def scripted(edir, label):
+    """results/summary.md의 첫 표에서 (질문 통과, 질문 수)"""
+    f = os.path.join(edir, "results", "summary.md")
+    m = re.search(rf"^\| {re.escape(label)} \| [^|]+ \| (\d+)/(\d+) \|", open(f, encoding="utf-8").read(), re.M) if os.path.exists(f) else None
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def exp_row(bench, eid, case_ch, base):
+    """패치 실험 한 줄, 넣지 않으면 (None, 까닭)"""
+    edir = os.path.join(bench, "experiments", eid)
+    y = open(os.path.join(edir, "experiment.yaml"), encoding="utf-8").read()
+    field = lambda k: (re.search(rf"^{k}:\s*(\S+)", y, re.M) or [None, ""])[1]
+    if field("harness") != "poc":
+        return None, "harness: poc가 아님"
+    if field("status") != "done":
+        return None, "끝나지 않은 실험"
+    case = field("poc")
+    where = case_ch.get(case)
+    if not where:
+        return None, f"근거에 없는 사례ID {case}"
+    ch, problem, server = where
+    before, after = exp_counts(edir, "before"), exp_counts(edir, "after")
+    misled = lambda c: (c.get("missed", 0) + c.get("false positive", 0), sum(c.values()))
+    models = [m for m in after if m in before]
+    row = {"문제ID": problem, "사례ID": case, "서버": server, "커밋": base.get(server, ""), "근거": f"{EXP_URL}/{eid}"}
+    if re.search(r"^model_questions:", y, re.M) and models:
+        parts, better = [], False
+        for m in models:
+            (bk, bn), (ak, an) = misled(before[m]), misled(after[m])
+            better = better or (bn and an and ak / an < bk / bn)
+            fmt = lambda c: ", ".join(f"{EXP_KO[v]} {c[v]}" for v in VERDICTS if c.get(v))
+            name = m.removeprefix("claude-").split("-")[0].capitalize()
+            parts.append(f"{name} 수정 전 {fmt(before[m])} → 수정 후 {fmt(after[m])}")
+        row |= {"방법": "모델 실험", "수준": "에이전트", "결과": "영향 있음" if better else "영향 없음", "메모": f"{eid}: " + "; ".join(parts)}
+        return row, None
+    b, a = scripted(edir, "before"), scripted(edir, "after")
+    if not a:
+        return None, "스크립트 실행 결과 없음"
+    note = "" if not re.search(r"^model_questions:", y, re.M) else "; 수정 후 모델 실행은 판정할 수 없었음"
+    row |= {"방법": "시험", "수준": "MCP 연결", "결과": "통과" if a[0] == a[1] else "실패",
+            "메모": f"{eid}: 결함 장면이 사라진 질문 수정 전 {b[0] if b else '?'}/{b[1] if b else '?'} → 수정 후 {a[0]}/{a[1]}(모델 없이){note}"}
+    return row, None
 
 
 def read(path):
@@ -166,9 +241,21 @@ def main():
                     "메모": "; ".join(memo),
                 })
 
+    exps = {ch: [] for ch in chapters}
+    edir = os.path.join(bench, "experiments")
+    for eid in sorted(os.listdir(edir)) if os.path.isdir(edir) else []:
+        if not os.path.exists(os.path.join(edir, eid, "experiment.yaml")):
+            continue
+        row, why = exp_row(bench, eid, case_ch, base)
+        if row:
+            exps[case_ch[row["사례ID"]][0]].append(row)
+        elif why not in ("harness: poc가 아님",):
+            skipped.append((eid, why))
+
     for ch in chapters:
         if only and ch not in only:
             continue
+        rows[ch] += exps[ch]
         path = os.path.join(DATA, ch, "verifications.csv")
         old = read(path)
         keep = [v for v in old if not is_poc_link(v.get("근거", ""))]
@@ -179,7 +266,7 @@ def main():
             w = csv.DictWriter(out, COLS, quoting=csv.QUOTE_ALL, lineterminator="\n", extrasaction="ignore")
             w.writeheader()
             w.writerows({c: v.get(c, "") for c in COLS} for v in new)
-        print(f"{ch}: PoC {len(rows[ch])}줄 (사람이 적은 줄 {len(keep)}줄 유지)")
+        print(f"{ch}: PoC {len(rows[ch]) - len(exps[ch])}줄, 실험 {len(exps[ch])}줄 (사람이 적은 줄 {len(keep)}줄 유지)")
     for case, why in skipped:
         print(f"건너뜀 {case}: {why}")
 
