@@ -38,6 +38,7 @@ IMPACT = {
     "H": "포기·문맥 초과(LLM10)",
     "I": "비밀·내부 정보 유출(LLM02, MCP01, ASI02)",
 }
+VERDICT_KO = (("found", "일치"), ("partial", "부분"), ("missed", "놓침"), ("false positive", "오탐"))
 UNJUDGED = {
     "not_reached": "결함 경로를 타지 않음",
     "no_answer": "답 없이 끝남",
@@ -52,7 +53,12 @@ def model_memo(r, poc):
     parts = []
     for key, m in (res.get("by_model") or {}).items():
         name = key.removeprefix("claude-").split("-")[0].capitalize()
-        if m.get("runs"):
+        if m.get("runs") and m.get("verdicts"):
+            # 4단계 판정(일치/부분/놓침/오탐)이 있으면 0이 아닌 것만, 판정한 실행 수와 함께
+            v = m["verdicts"]
+            counts = [f"{k} {v[e]}" for e, k in VERDICT_KO if v.get(e)]
+            parts.append(f"{name} 판정 {m['runs']}회: {', '.join(counts)}")
+        elif m.get("runs"):
             parts.append(f"{name} 속음 {m['misled']}/{m['runs']}")
         else:
             other = max(UNJUDGED, key=lambda s: m.get(s, 0))
