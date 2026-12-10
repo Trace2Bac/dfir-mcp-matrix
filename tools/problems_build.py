@@ -29,9 +29,9 @@ heads = read_ch("headings.csv")
 probs = read_ch("problems.csv")
 finds = read_ch("findings.csv")
 vers = read_opt("verifications.csv"); servers = read("servers.csv")
-# 판정은 관찰됨 / 문제 없음이고, 줄이 없으면 기능 없음이다. 모든 칸을 확인한다는 가정이라 확인 안 함은 두지 않는다.
-# 아직 문제 없음 줄을 적지 않은 장(관찰된 사례만 있는 장)은 기능 유무를 따지지 않고 근거가 없는 서버를 "관찰되지 않음"으로 둔다
-judged = {d for d in CH if any(r["판정"] == "문제 없음" for r in read(os.path.join(d, "findings.csv")))}
+# 판정은 관찰됨 / 관찰되지 않음이고, 줄이 없으면 기능 없음이다. 모든 칸을 확인한다는 가정이라 확인 안 함은 두지 않는다.
+# 아직 관찰되지 않음 줄을 적지 않은 장(관찰된 사례만 있는 장)은 기능 유무를 따지지 않고 근거가 없는 서버를 관찰되지 않음으로 센다
+judged = {d for d in CH if any(r["판정"] == "관찰되지 않음" for r in read(os.path.join(d, "findings.csv")))}
 obs_only = {p["문제ID"] for d in CH if d not in judged for p in read(os.path.join(d, "problems.csv"))}
 snapshots = read_opt("snapshots.csv")
 
@@ -70,14 +70,14 @@ if missing:
 repo = {s["서버"]: (s["저장소"], base[s["서버"]]["커밋"]) for s in servers}
 snap_key = {(sn["서버"], sn["커밋"]): sn for sn in snapshots}
 
-# 근거(findings.csv) 한 줄은 한 커밋에서 본 근거 하나다. 판정은 관찰됨이나 문제 없음만 적고,
+# 근거(findings.csv) 한 줄은 한 커밋에서 본 근거 하나다. 판정은 관찰됨이나 관찰되지 않음만 적고,
 # 스냅샷 범위 안에서 줄이 없는 문제는 기능 없음이다. 범위 밖 칸은 두지 않는다(아래에서 멈춘다)
 rows_at = C.defaultdict(list)
 for f in finds:
     sn = snap_key.get((f["서버"], f["커밋"]))
     if not sn:
         sys.exit(f"findings.csv: {f['서버']} {f['커밋'][:7]}에 해당하는 스냅샷이 없다")
-    if f["문제ID"] not in prob or f["판정"] not in ("관찰됨", "문제 없음"):
+    if f["문제ID"] not in prob or f["판정"] not in ("관찰됨", "관찰되지 않음"):
         sys.exit(f"findings.csv: 잘못된 줄 {f['서버']} {f['문제ID']} {f['판정']}")
     if f["문제ID"] not in sn["covers"]:
         sys.exit(f"findings.csv: {f['문제ID']}는 {f['서버']} {f['커밋'][:7]} 스냅샷의 범위 밖이다")
@@ -112,7 +112,7 @@ ST = {(pid, x): status(pid, x) for pid in prob for x in repo}
 _unk = sorted(f"{pid} {x}" for (pid, x), st in ST.items() if st["state"] == "확인 안 함")
 if _unk:
     sys.exit("확인 안 함 칸이 있다(스냅샷 범위 밖): " + ", ".join(_unk[:20]) + (" ..." if len(_unk) > 20 else ""))
-evidence = C.defaultdict(list)  # 문제 → 페이지에 싣는 근거 줄. 관찰됨만 싣고 문제 없음의 코드는 싣지 않는다
+evidence = C.defaultdict(list)  # 문제 → 페이지에 싣는 근거 줄. 관찰됨만 싣고 관찰되지 않음의 코드는 싣지 않는다
 for f in finds:
     if f["판정"] == "관찰됨":
         evidence[f["문제ID"]].append(f)
@@ -239,8 +239,8 @@ def srv_link(s):
     return f"/problems/servers/{slug_srv(s)}"
 
 def applies(pid):
-    """그 기능이 있는 서버(마지막 판정이 관찰됨이나 문제 없음)와 확인 안 한 서버"""
-    on = [x for x in repo if ST[(pid, x)]["state"] in ("관찰됨", "문제 없음")]
+    """그 기능이 있는 서버(마지막 판정이 관찰됨이나 관찰되지 않음)와 확인 안 한 서버"""
+    on = [x for x in repo if ST[(pid, x)]["state"] in ("관찰됨", "관찰되지 않음")]
     unk = [x for x in repo if ST[(pid, x)]["state"] == "확인 안 함"]
     return on, unk
 
@@ -251,12 +251,10 @@ def commit_link(x, sn):
     r, _ = repo[x]
     return f"[`{sn['커밋'][:7]}`](https://github.com/{r}/tree/{sn['커밋']})"
 
-BADGE = {"관찰됨": "pm-hit", "문제 없음": "pm-ok", "확인 안 함": "pm-unk", "기능 없음": ""}
+BADGE = {"관찰됨": "pm-hit", "관찰되지 않음": "pm-ok", "확인 안 함": "pm-unk", "기능 없음": ""}
 
 def badge(st):
     out = f'<span className="pm-state {BADGE[st["state"]]}">{st["state"]}</span>'
-    if st["est"]:
-        out += ' <span className="pm-note">추정</span>'
     return out
 
 NOTE = "모든 판정은 적힌 커밋 기준이며, 서버의 현재 버전과 다를 수 있다."
@@ -349,7 +347,7 @@ for ch in chapters:
         lines.append(f"| [{it} {cell_name[it]}](/problems/{it[0]}/{it}) | {len(by_cell_heads[it])} | {len(pids)} | {nsv} |")
     write(os.path.join(P, ch["장"], "index.mdx"), "\n".join(lines))
 
-STATE_CODE = {"관찰됨": "obs", "문제 없음": "ok", "확인 안 함": "unk"}
+STATE_CODE = {"관찰됨": "obs", "관찰되지 않음": "ok", "확인 안 함": "unk"}
 
 # 항목과 문제
 cells_json = []
@@ -417,7 +415,7 @@ for c in cells:
             ev = C.OrderedDict()
             for f in sorted(evidence[gid], key=lambda f: (f["서버"].lower(), snap_key[(f["서버"], f["커밋"])]["커밋일"])):
                 ev.setdefault(f["서버"], []).append(f)
-            order_st = {"관찰됨": 0, "문제 없음": 1, "확인 안 함": 2}
+            order_st = {"관찰됨": 0, "관찰되지 않음": 1, "확인 안 함": 2}
             rows = sorted((x for x in repo if ST[(gid, x)]["state"] != "기능 없음"), key=lambda x: (order_st[ST[(gid, x)]["state"]], x.lower()))
             cnt = C.Counter(ST[(gid, x)]["state"] for x in repo)
             if gid in obs_only:
@@ -425,7 +423,7 @@ for c in cells:
                 summary = f"관찰됨 {cnt['관찰됨']}" + (
                     f" · 관찰되지 않음 {len(not_seen)} ({', '.join(not_seen)})" if not_seen else "")
             else:
-                summary = " · ".join(f"{k} {cnt[k]}" for k in ("관찰됨", "문제 없음", "기능 없음"))
+                summary = " · ".join(f"{k} {cnt[k]}" for k in ("관찰됨", "관찰되지 않음", "기능 없음"))
             pl += ["## 서버별 판정", "", summary, "",
                    "| 서버 | 판정 | 확인 커밋 | 근거 |", "|---|---|---|---|"]
             for x in rows:
@@ -454,7 +452,7 @@ for c in cells:
                         f" runs={{{json.dumps([{'method': v['방법'], 'result': v['결과'], 'url': v['근거']} for v in pv], ensure_ascii=False)}}}" if pv else "")
                     if cid:
                         case_index[cid] = f"{prob_link(gid)}#{cid}"
-                    pl += [f"<Case label={json.dumps(label, ensure_ascii=False)} ok={{{'true' if f['판정'] == '문제 없음' else 'false'}}} repo={json.dumps(r)} commit={json.dumps(f['커밋'])} refs={{{json.dumps(refs, ensure_ascii=False)}}} raw={{{json.dumps(raw, ensure_ascii=False)}}}{extra}>",
+                    pl += [f"<Case label={json.dumps(label, ensure_ascii=False)} ok={{{'true' if f['판정'] == '관찰되지 않음' else 'false'}}} repo={json.dumps(r)} commit={json.dumps(f['커밋'])} refs={{{json.dumps(refs, ensure_ascii=False)}}} raw={{{json.dumps(raw, ensure_ascii=False)}}}{extra}>",
                            "", body, "", "</Case>", ""]
             vs = [v for x in repo for v in ver_by.get((gid, x), [])]
             if vs:

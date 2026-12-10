@@ -41,7 +41,7 @@ merge = {r["사례ID"]: r for r in csv.DictReader(open(MERGE, encoding="utf-8-si
 EXPORT_DATE = "2026-11-24"  # 근거 대장의 조사 대상 목록(검증_2026-11-24) 날짜. 기준 커밋 스냅샷의 분석일로 쓴다
 # 묶음 분모를 21개 서버의 코드로 다시 판정한 묶음(검증_2026-11-24/B2_검증표.csv). 그 밖의 묶음은 묶음분모.csv(매트릭스 셀 상세 기준)를 쓴다.
 DEN_OVERRIDE = {("1.3", "B2"): ["findevil", "mulder", "SAVVYDFIR-MCP", "sift-kernel", "trudi"]}
-# 분류를 고치며 사례를 다른 문제로 합친 서버는 원래 문제에서 문제 없음(추정)으로 바꾸지 않고 확인 안 함으로 둔다.
+# 분류를 고치며 사례를 다른 문제로 합친 서버는 원래 문제에서 관찰되지 않음(추정)으로 바꾸지 않고 확인 안 함으로 둔다.
 # 그 서버를 그 문제로 코드에서 본 것이 아니기 때문이다. (대장ID, 서버)
 RECLASS_UNK = {("1.5-B1", "MyIRTeam")}
 
@@ -52,7 +52,7 @@ RECLASS_UNK = {("1.5-B1", "MyIRTeam")}
 # 조사를 마치면 INCLUDE_UNASSIGNED를 켠다. 끄는 동안에는 미정 묶음으로 옮기거나 합치는 통합표 줄을 적용하지 않고,
 # 이름 파일의 미정제외_ 열(있으면)을 쓴다
 INCLUDE_UNASSIGNED = True
-# 미정 묶음은 21개 서버 조사(2026-11-25) 결과로 분모와 판정을 정한다. 관찰됨과 문제 없음(추정)은 코드 위치와 함께 적고,
+# 미정 묶음은 21개 서버 조사(2026-11-25) 결과로 분모와 판정을 정한다. 관찰됨과 관찰되지 않음(추정)은 코드 위치와 함께 적고,
 # 기능 없음과 범위 밖(같은 저장소의 클라이언트)은 분모에서 빼며, 판단 불가는 그 서버의 회차 범위에서 빼 확인 안 함으로 둔다
 SURVEY = f"{LEDGER}/데이터/미정_21서버조사_2026-11-25.csv"
 survey = C.defaultdict(list)
@@ -61,7 +61,7 @@ if INCLUDE_UNASSIGNED and os.path.exists(SURVEY):
         survey[(r["소제목"], r["묶음"].replace("-", ""))].append(r)
 unk_pairs = set()  # (문제ID, 서버): 판단 불가
 # 장 단위 재분석(21개 서버 전체를 코드로 다시 판정한 결과). 이 파일에 있는 문제는 분모를 쓰지 않고 이 판정으로 칸을 정한다.
-# 관찰됨은 확인된 위치를 모두 적은 줄, 문제 없음은 본 위치를 적은 추정 줄, 기능 없음은 줄 없이 계산, 판단 불가는 확인 안 함이다.
+# 관찰됨은 확인된 위치를 모두 적은 줄, 관찰되지 않음은 본 위치를 적은 추정 줄, 기능 없음은 줄 없이 계산, 판단 불가는 확인 안 함이다.
 # 근거 대장의 사례 줄(실행 확인 등)은 그대로 함께 싣는다
 REANALYSIS = sorted(glob.glob(f"{LEDGER}/데이터/*장_재분석_*.csv"))
 reanal = C.defaultdict(dict)
@@ -256,15 +256,15 @@ for (sec, it, gid), g in sorted(groups.items(), key=lambda kv: pid[ledger_id(*kv
             if v == "판단 불가":
                 if srv not in obs:  # 대장 사례가 관찰인 칸은 재분석이 판정을 미뤄도 관찰을 지운다고 보지 않는다
                     unk_pairs.add((p_, srv))
-            elif v in ("관찰됨", "문제 없음"):
+            elif v in ("관찰됨", "관찰되지 않음"):
                 ledger_rows.append({"서버": srv, "커밋": repo_of[srv][1], "문제ID": p_, "판정": v,
-                                    "추정": "예" if v == "문제 없음" else "", "출처": "대장",
+                                    "추정": "예" if v == "관찰되지 않음" else "", "출처": "대장",
                                     "코드위치": x["코드위치"].strip(), "요지": x["요지"].strip(), "링크": ""})
         no_den[p_] = False
         continue
     sv = survey.get((sec, gid), []) if it == "미정" and INCLUDE_UNASSIGNED else None  # 조사할 서버가 없던 묶음은 관찰 서버만 분모
     if sv is not None:
-        # 미정 묶음: 관찰 사례가 있는 서버와, 조사에서 관찰됨이나 문제 없음으로 본 서버가 분모다
+        # 미정 묶음: 관찰 사례가 있는 서버와, 조사에서 관찰됨이나 관찰되지 않음으로 본 서버가 분모다
         den = list(obs)
         for x in sv:
             srv = ns(x["서버"])
@@ -276,16 +276,16 @@ for (sec, it, gid), g in sorted(groups.items(), key=lambda kv: pid[ledger_id(*kv
                 continue  # 이미 관찰 사례가 있으면 그 사례를 따른다
             den.append(srv)
             ledger_rows.append({"서버": srv, "커밋": repo_of[srv][1], "문제ID": p_, "판정": x["판정"],
-                                "추정": "예" if x["판정"] == "문제 없음" else "", "출처": "대장",
+                                "추정": "예" if x["판정"] == "관찰되지 않음" else "", "출처": "대장",
                                 "코드위치": x["코드위치"].strip(), "요지": x["요지"].strip(), "링크": ""})
         no_den[p_] = False
         continue
-    # 묶음 분모에 있지만 관찰되지 않은 서버는 기준 커밋에서 문제 없음(추정)으로 둔다. 코드 위치가 없는 이 줄은 기능이 있다고 판정했을 뿐 이 문제로 코드를 보지 않은 줄이다
+    # 묶음 분모에 있지만 관찰되지 않은 서버는 기준 커밋에서 관찰되지 않음(추정)으로 둔다. 코드 위치가 없는 이 줄은 기능이 있다고 판정했을 뿐 이 문제로 코드를 보지 않은 줄이다
     for srv in den:
         if (lid.split("@")[0], srv) in RECLASS_UNK and srv not in obs:
             unk_pairs.add((p_, srv)); continue
         if srv not in obs:
-            ledger_rows.append({"서버": srv, "커밋": repo_of[srv][1], "문제ID": p_, "판정": "문제 없음", "추정": "예", "출처": "대장",
+            ledger_rows.append({"서버": srv, "커밋": repo_of[srv][1], "문제ID": p_, "판정": "관찰되지 않음", "추정": "예", "출처": "대장",
                                 "코드위치": "", "요지": "", "링크": ""})
     no_den[p_] = not den
 

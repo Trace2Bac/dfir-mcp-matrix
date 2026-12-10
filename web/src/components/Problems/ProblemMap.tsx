@@ -158,8 +158,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         </button>
         <span className={styles.legend}>
           <i className={styles.lgObs} /> 관찰됨
-          <i className={styles.lgScope} /> 문제 없음
-          <i className={styles.lgEst} /> 문제 없음(추정)
+          <i className={styles.lgScope} /> 관찰되지 않음
           <i className={styles.lgNone} /> 기능 없음
         </span>
       </div>
@@ -227,7 +226,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
                 {cols.map(c => {
                   const st = c.st[s.name];
                   const op = dim(c.axis) ? 0.15 : 1;
-                  const cls = !st ? styles.cNone : st.s === 'ok' ? (st.est ? styles.cEst : styles.cScope) : undefined;
+                  const cls = !st ? styles.cNone : st.s === 'ok' ? styles.cScope : undefined;
                   return (
                     <rect key={c.id} x={mapX + c.x} y={y} width={CELL} height={CELL_H} rx={1.5} className={cls}
                       fill={st?.s === 'obs' ? CHAPTER_COLOR[c.axis] : undefined} opacity={op} />
@@ -283,7 +282,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
                 {(() => {
                   const st = hc.st[hs.name];
                   if (!st) return '기능 없음';
-                  const name = st.s === 'obs' ? '관찰됨' : st.est ? '문제 없음(추정)' : '문제 없음';
+                  const name = st.s === 'obs' ? '관찰됨' : '관찰되지 않음';
                   return `${name} · ${st.commit} (${st.date})`;
                 })()}
               </div>
@@ -292,7 +291,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         )}
       </div>
       <p className={styles.note}>
-        판정은 대부분 코드 확인(정적 분석)으로 내렸고, 실행 검증은 문제 화면에 따로 적었습니다. 문제 없음(추정)은 문제가 없음을 증명하지 못한 판정입니다. 그 문제를 찾아 코드를 보았으나 발견하지 못한 경우와, 근거 대장에서 옮겨 아직 이 문제로 코드를 보지 않은 경우가 있습니다. 서버별 합계는 기능이 많은 서버일수록 커집니다. 모든 판정은 서버마다 표시된 커밋 기준이며, 서버의 현재 버전과 다를 수 있습니다.
+        판정은 대부분 코드 확인(정적 분석)으로 내렸고, 실행 검증은 문제 화면에 따로 적었습니다. 관찰되지 않음은 문제가 없다는 증명이 아닙니다. 그 문제를 찾아 코드를 보았으나 발견하지 못한 경우와, 근거 대장에서 옮겨 아직 이 문제로 코드를 보지 않은 경우가 함께 들어 있습니다. 서버별 합계는 기능이 많은 서버일수록 커집니다. 모든 판정은 서버마다 표시된 커밋 기준이며, 서버의 현재 버전과 다를 수 있습니다.
       </p>
 
       <section className={styles.below}>

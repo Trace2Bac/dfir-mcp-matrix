@@ -14,7 +14,7 @@ export type ProblemCellData = {
 export const ASTM_LABEL: Record<string, string> = {
   INCOMP: '불완전', INAC_EX: '없는 것을 있다고 함', INAC_ALT: '내용 변경', INAC_AS: '잘못된 연결', INAC_COR: '손상 감지 못함', MISINT: '오해를 부르는 표시',
 };
-// 서버별 마지막 판정. obs 관찰됨, ok 문제 없음이고, 없는 서버는 기능 없음이다(tools/problems_build.py)
+// 서버별 마지막 판정. obs 관찰됨, ok 관찰되지 않음이고, 없는 서버는 기능 없음이다(tools/problems_build.py)
 export type State = { s: 'obs' | 'ok'; est?: boolean; commit?: string; date?: string };
 export type ProblemsData = { chapters: Record<string, string>; servers: string[]; cells: ProblemCellData[]; updated_at?: string };
 
