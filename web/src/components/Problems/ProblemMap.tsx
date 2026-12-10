@@ -4,6 +4,7 @@ import Link from '@docusaurus/Link';
 import styles from './ProblemMap.module.css';
 import { useProblemQuery, type ProblemsData, type State } from './ProblemDetails';
 import { ProblemDrawer, useProblemsData } from './ProblemMatrix';
+import Insights from './Insights';
 
 // 장마다 한 가지 색. 관찰된 칸, 장 띠, 문제별 막대에 같이 쓴다
 export const CHAPTER_COLOR: Record<string, string> = { '1': '#3b82f6', '2': '#8b5cf6', '3': '#14b8a6', '4': '#f59e0b' };
@@ -35,19 +36,23 @@ type Col = {
   x: number;
 };
 
-function layout(data: ProblemsData) {
+// chapter: 그 장만 크게 보인다. byObs: 항목 안에서 많이 관찰된 문제부터 놓는다
+function layout(data: ProblemsData, chapter: string | null = null, byObs = false) {
+  const k = chapter ? 2 : 1;
+  const cw = CELL * k, step = STEP * k;
   const cols: Col[] = [];
   const groups: { cell: string; name: string; axis: string; x0: number; x1: number }[] = [];
   const chapters: { axis: string; x0: number; x1: number }[] = [];
   let x = 0;
   let prevAxis: string | null = null;
-  for (const c of data.cells) {
+  for (const c of data.cells.filter(c => !chapter || c.axis === chapter)) {
     if (prevAxis !== null) x += c.axis === prevAxis ? CELL_GAP : CHAPTER_GAP;
     if (c.axis !== prevAxis) chapters.push({ axis: c.axis, x0: x, x1: x });
     prevAxis = c.axis;
     const x0 = x;
-    for (const h of c.heads)
-      for (const p of h.problems) {
+    const items = c.heads.flatMap(h => h.problems.map(p => ({ h, p })));
+    if (byObs) items.sort((a, b) => b.p.obs.length - a.p.obs.length || a.p.id.localeCompare(b.p.id));
+    for (const { h, p } of items) {
         cols.push({
           id: p.id,
           name: p.name,
@@ -61,12 +66,12 @@ function layout(data: ProblemsData) {
           st: p.states,
           x,
         });
-        x += STEP;
+        x += step;
       }
-    groups.push({ cell: c.id, name: c.name, axis: c.axis, x0, x1: x - (STEP - CELL) });
-    chapters[chapters.length - 1].x1 = x - (STEP - CELL);
+    groups.push({ cell: c.id, name: c.name, axis: c.axis, x0, x1: x - (step - cw) });
+    chapters[chapters.length - 1].x1 = x - (step - cw);
   }
-  return { cols, groups, chapters, width: x };
+  return { cols, groups, chapters, width: x, cw, step };
 }
 
 type Hover = { col: number; row: number | null; x: number; y: number } | null; // x, y: viewport position
@@ -77,8 +82,26 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
   const [hover, setHover] = useState<Hover>(null);
   const [chapter, setChapter] = useState<string | null>(null);
   const [byCount, setByCount] = useState(false);
+  const [byObs, setByObs] = useState(false);
+  const [pinned, setPinned] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
-  const { cols, groups, chapters, width } = useMemo(() => layout(data), [data]);
+  const { cols, groups, chapters, width, cw, step } = useMemo(() => layout(data, chapter, byObs), [data, chapter, byObs]);
+  // 검색: 서버 이름이나 문제 번호·이름. 맞는 줄과 열만 진하게 남긴다
+  const ql = q.trim().toLowerCase();
+  const colHit = (c: Col) => !ql || `${c.id} ${c.name}`.toLowerCase().includes(ql);
+  const anyColHit = !!ql && cols.some(c => `${c.id} ${c.name}`.toLowerCase().includes(ql));
+  const rowHit = (s: string) => !ql || s.toLowerCase().includes(ql);
+  const anyRowHit = !!ql && data.servers.some(s => s.toLowerCase().includes(ql));
+  const colOn = (c: Col) => !anyColHit || colHit(c);
+  const rowOn = (s: string) => (pinned.size ? pinned.has(s) : true) && (!anyRowHit || rowHit(s));
+  const togglePin = (s: string) =>
+    setPinned(old => {
+      const n = new Set(old);
+      if (n.has(s)) n.delete(s);
+      else n.add(s);
+      return n;
+    });
   const servers = useMemo(
     () =>
       data.servers
@@ -93,7 +116,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
   const mapX = LABEL_W;
   const W = mapX + width + 16 + TOTAL_W;
   const H = top + servers.length * ROW + 4;
-  const dim = (axis: string) => chapter !== null && chapter !== axis;
+  const dim = (_axis: string) => false; // 장을 고르면 그 장만 그린다
 
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const svg = e.currentTarget;
@@ -101,7 +124,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
     pt.x = e.clientX;
     pt.y = e.clientY;
     const p = pt.matrixTransform(svg.getScreenCTM()!.inverse());
-    const ci = cols.findIndex(c => p.x >= mapX + c.x - 0.5 && p.x < mapX + c.x + STEP - 0.5);
+    const ci = cols.findIndex(c => p.x >= mapX + c.x - 0.5 && p.x < mapX + c.x + step - 0.5);
     if (ci < 0 || p.y < BAND_H + ID_H) return setHover(null);
     const ri = p.y >= top ? Math.floor((p.y - top) / ROW) : null;
     setHover({ col: ci, row: ri !== null && ri < servers.length ? ri : null, x: e.clientX, y: e.clientY });
@@ -115,8 +138,9 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
 
   const hc = hover ? cols[hover.col] : null;
   const hs = hover && hover.row !== null ? servers[hover.row] : null;
-  const pairs = cols.reduce((k, c) => k + c.obs.size, 0);
-  const ranked = [...cols].sort((a, b) => b.obs.size - a.obs.size || a.id.localeCompare(b.id)).slice(0, 10);
+  // 위쪽 숫자는 장을 골라도 전체 기준이다
+  const allCols = useMemo(() => layout(data).cols, [data]);
+  const pairs = allCols.reduce((k, c) => k + c.obs.size, 0);
 
   return (
     <div className={styles.page}>
@@ -124,15 +148,13 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         <div>
           <h1 className={styles.title}>DFIR MCP 문제 지도</h1>
           <p className={styles.lead}>
-            공개 DFIR MCP 서버 {data.servers.length}개에서 관찰된 구현 문제 {cols.length}개를 가이드라인 목차에 따라 한 장에 놓았습니다.
-            <br />
-            줄은 서버, 열은 문제입니다. 칸은 그 서버에서 마지막으로 확인한 판정입니다.
+            공개 DFIR MCP 서버 {data.servers.length}개 × 구현 문제 {allCols.length}개. 칸을 누르면 근거가 열립니다.
           </p>
         </div>
         <div className={styles.kpis}>
           <Kpi n={data.cells.length} label="항목" />
           <Kpi n={data.cells.reduce((k, c) => k + c.heads.length, 0)} label="소제목" />
-          <Kpi n={cols.length} label="문제" />
+          <Kpi n={allCols.length} label="문제" />
           <Kpi n={data.servers.length} label="서버" />
           <Kpi n={pairs} label="관찰됨" />
         </div>
@@ -148,14 +170,31 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
             type="button"
             className={`${styles.filter} ${chapter === ax ? styles.filterOn : ''}`}
             onClick={() => setChapter(chapter === ax ? null : ax)}
+            title={name}
           >
             <i style={{ background: CHAPTER_COLOR[ax] }} />
-            {ax} {name}
+            {ax}장
           </button>
         ))}
-        <button type="button" className={`${styles.filter} ${byCount ? styles.filterOn : ''}`} onClick={() => setByCount(!byCount)}>
-          {byCount ? '관찰 수 차례' : '이름 차례'}
+        <span className={styles.sep} />
+        <button
+          type="button"
+          className={`${styles.filter} ${byCount && byObs ? styles.filterOn : ''}`}
+          onClick={() => {
+            const on = !(byCount && byObs);
+            setByCount(on);
+            setByObs(on);
+          }}
+          title="서버와 문제를 관찰이 많은 순서로"
+        >
+          관찰 많은 순
         </button>
+        {pinned.size > 0 && (
+          <button type="button" className={styles.filter} onClick={() => setPinned(new Set())}>
+            고정 풀기 ({pinned.size})
+          </button>
+        )}
+        <input type="search" className={styles.search} placeholder="찾기" aria-label="서버나 문제 찾기" value={q} onChange={e => setQ(e.target.value)} />
         <span className={styles.legend}>
           <i className={styles.lgObs} /> 관찰됨
           <i className={styles.lgScope} /> 관찰되지 않음
@@ -167,18 +206,21 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className={styles.map}
+          // 장 하나만 볼 때는 화면 폭에 맞춰 키우지 않는다(글자와 줄 높이는 그대로, 칸만 커진다)
           role="img"
           aria-label="서버 × 문제 지도"
           onMouseMove={onMove}
           onClick={onClick}
-          style={{ cursor: hover ? 'pointer' : 'default' }}
+          style={{ cursor: hover ? 'pointer' : 'default', ...(chapter ? { width: W, minWidth: 0, maxWidth: '100%' } : {}) }}
         >
           {/* 장 띠 */}
           {chapters.map(ch => (
             <g key={ch.axis} opacity={dim(ch.axis) ? 0.25 : 1}>
               <rect x={mapX + ch.x0} y={0} width={ch.x1 - ch.x0} height={BAND_H - 6} rx={4} fill={CHAPTER_COLOR[ch.axis]} />
               <text x={mapX + ch.x0 + 8} y={BAND_H - 10} className={styles.bandText}>
-                {ch.axis} {data.chapters[ch.axis]}
+                {/* 띠가 좁으면 장 번호만 */}
+                {(ch.x1 - ch.x0) * 1 > data.chapters[ch.axis].length * 12 + 20 ? `${ch.axis} ${data.chapters[ch.axis]}` : `${ch.axis}장`}
+                <title>{`${ch.axis} ${data.chapters[ch.axis]}`}</title>
               </text>
             </g>
           ))}
@@ -199,17 +241,17 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
                 key={c.id}
                 x={mapX + c.x}
                 y={BAND_H + ID_H + BAR_H + 4 - h}
-                width={CELL}
+                width={cw}
                 height={Math.max(h, 1)}
                 rx={1}
                 fill={CHAPTER_COLOR[c.axis]}
-                opacity={dim(c.axis) ? 0.15 : hover && hover.col !== i ? 0.55 : 1}
+                opacity={!colOn(c) ? 0.12 : hover && hover.col !== i ? 0.55 : 1}
               />
             );
           })}
           {/* 가리킨 줄과 열 */}
           {hover && (
-            <rect x={mapX + cols[hover.col].x - 1} y={BAND_H + ID_H} width={CELL + 2} height={H - BAND_H - ID_H} rx={2} className={styles.crossCol} />
+            <rect x={mapX + cols[hover.col].x - 1} y={BAND_H + ID_H} width={cw + 2} height={H - BAND_H - ID_H} rx={2} className={styles.crossCol} />
           )}
           {hover && hover.row !== null && (
             <rect x={0} y={top + hover.row * ROW - 1.5} width={W} height={ROW} rx={3} className={styles.crossRow} />
@@ -219,16 +261,28 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
             const y = top + r * ROW;
             const active = (hover && hover.row === r) || openServer === s.name;
             return (
-              <g key={s.name}>
-                <text x={LABEL_W - 12} y={y + CELL_H - 3} textAnchor="end" className={`${styles.srvText} ${active ? styles.srvActive : ''}`}>
+              <g key={s.name} opacity={rowOn(s.name) ? 1 : 0.22}>
+                {pinned.has(s.name) && <rect x={0} y={y - 1.5} width={W} height={ROW} rx={3} className={styles.pinRow} />}
+                <text
+                  x={LABEL_W - 12}
+                  y={y + CELL_H - 3}
+                  textAnchor="end"
+                  className={`${styles.srvText} ${styles.srvPick} ${active || pinned.has(s.name) ? styles.srvActive : ''}`}
+                  onClick={e => {
+                    e.stopPropagation();
+                    togglePin(s.name);
+                  }}
+                >
+                  {pinned.has(s.name) ? '● ' : ''}
                   {s.name.length > 28 ? `${s.name.slice(0, 27)}…` : s.name}
+                  <title>{`${s.name} · 눌러서 고정(비교)`}</title>
                 </text>
                 {cols.map(c => {
                   const st = c.st[s.name];
-                  const op = dim(c.axis) ? 0.15 : 1;
+                  const op = colOn(c) ? 1 : 0.15;
                   const cls = !st ? styles.cNone : st.s === 'ok' ? styles.cScope : undefined;
                   return (
-                    <rect key={c.id} x={mapX + c.x} y={y} width={CELL} height={CELL_H} rx={1.5} className={cls}
+                    <rect key={c.id} x={mapX + c.x} y={y} width={cw} height={CELL_H} rx={1.5} className={cls}
                       fill={st?.s === 'obs' ? CHAPTER_COLOR[c.axis] : undefined} opacity={op} />
                   );
                 })}
@@ -243,7 +297,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
           {openProblem &&
             cols.map(c =>
               c.id === openProblem ? (
-                <rect key="open" x={mapX + c.x - 1.5} y={BAND_H + ID_H} width={CELL + 3} height={H - BAND_H - ID_H} rx={2} className={styles.openCol} />
+                <rect key="open" x={mapX + c.x - 1.5} y={BAND_H + ID_H} width={cw + 3} height={H - BAND_H - ID_H} rx={2} className={styles.openCol} />
               ) : null,
             )}
           <text x={mapX + width + 16} y={top - 6} className={styles.totalHead}>
@@ -291,29 +345,12 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         )}
       </div>
       <p className={styles.note}>
-        판정은 대부분 코드 확인(정적 분석)으로 내렸고, 실행 검증은 문제 화면에 따로 적었습니다. 관찰되지 않음은 문제가 없다는 증명이 아닙니다. 그 문제를 찾아 코드를 보았으나 발견하지 못한 경우와, 근거 대장에서 옮겨 아직 이 문제로 코드를 보지 않은 경우가 함께 들어 있습니다. 서버별 합계는 기능이 많은 서버일수록 커집니다. 모든 판정은 서버마다 표시된 커밋 기준이며, 서버의 현재 버전과 다를 수 있습니다.
+        서버 이름을 누르면 고정해 비교합니다. 관찰되지 않음은 문제가 없다는 증명이 아니며, 판정은 서버마다 표시된 커밋 기준입니다.
       </p>
 
+      <Insights data={data} open={open} />
+
       <section className={styles.below}>
-        <div className={styles.panel}>
-          <h2 className={styles.h2}>가장 많은 서버에서 관찰된 문제</h2>
-          <ol className={styles.rank}>
-            {ranked.map(c => (
-              <li key={c.id}>
-                <button type="button" className={styles.rankRow} onClick={() => open(c.cell, c.id)}>
-                  <span className={styles.rankId} style={{ color: CHAPTER_COLOR[c.axis] }}>
-                    {c.id}
-                  </span>
-                  <span className={styles.rankName}>{c.name}</span>
-                  <span className={styles.rankBar}>
-                    <span style={{ width: `${(c.obs.size / maxObs) * 100}%`, background: CHAPTER_COLOR[c.axis] }} />
-                  </span>
-                  <span className={styles.rankN}>{c.obs.size}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
         <div className={styles.panel}>
           <h2 className={styles.h2}>항목별 문제</h2>
           <div className={styles.cellList}>
