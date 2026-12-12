@@ -8,7 +8,7 @@ export type ProblemCellData = {
   id: string; // 1.3
   name: string;
   axis: string; // 장 번호 1~4
-  heads: { id: string; name: string; problems: { id: string; name: string; den: number; denList: string[]; obs: string[]; ver: Record<string, string[]>; states: Record<string, State>; cwe?: string[]; cweName?: string[]; astm?: string[]; obsOnly?: boolean }[] }[];
+  heads: { id: string; name: string; problems: { id: string; name: string; den: number; denList: string[]; obs: string[]; ver: Record<string, string[]>; states: Record<string, State>; cwe?: string[]; cweName?: string[]; astm?: string[]; purpose?: string[]; common?: number; obsOnly?: boolean }[] }[];
 };
 // 결과 범주(ASTM E3016-18). tools/problems_build.py의 ASTM과 같은 이름이다
 export const ASTM_LABEL: Record<string, string> = {

@@ -36,6 +36,13 @@ obs_only = {p["문제ID"] for d in CH if d not in judged for p in read(os.path.j
 snapshots = read_opt("snapshots.csv")
 
 head_of = {h["소제목ID"]: h for h in heads}
+# 문제마다 PoC 발생 가능성이 높음(common)인 관찰된 사례 수. verifications.csv 메모의 '조건 흔함'으로 센다. 첫 화면 차트가 쓴다
+_observed = {f["사례ID"] for f in finds if f["판정"] == "관찰됨" and f.get("사례ID")}
+common_cases = {}
+for v in vers:
+    cid = v.get("사례ID", "")
+    if v.get("방법") == "PoC" and cid in _observed and "흔함" in (v.get("메모") or ""):
+        common_cases.setdefault(v["문제ID"], set()).add(cid)
 prob = {p["문제ID"]: p for p in probs}
 cell_of = {pid: head_of[p["소제목ID"]]["원고"] for pid, p in prob.items()}
 
@@ -394,6 +401,10 @@ for c in cells:
                   "ver": {x: methods_of(gid, x) for x in repo if methods_of(gid, x)}, "states": states}
             if cwes or astms:
                 pj.update({"cwe": [f"CWE-{n}" for n, _ in cwes], "cweName": [cwe_names(n, name)[0] or cwe_names(n, name)[1] for n, name in cwes], "astm": astms})
+            purp = [x.strip() for x in (p.get("목적") or "").split(",") if x.strip()]
+            if purp:
+                pj["purpose"] = purp
+            pj["common"] = len(common_cases.get(gid, ()))
             if gid in obs_only:
                 pj["obsOnly"] = True
             hjson["problems"].append(pj)

@@ -6,8 +6,9 @@ import { useProblemQuery, type ProblemsData, type State } from './ProblemDetails
 import { ProblemDrawer, useProblemsData } from './ProblemMatrix';
 import Insights from './Insights';
 
-// 장마다 한 가지 색. 관찰된 칸, 장 띠, 문제별 막대에 같이 쓴다
-export const CHAPTER_COLOR: Record<string, string> = { '1': '#3b82f6', '2': '#8b5cf6', '3': '#14b8a6', '4': '#f59e0b' };
+// 장마다 한 가지 색. 관찰된 칸, 장 띠, 문제별 막대에 같이 쓴다.
+// 값은 custom.css의 --chapter-N(밝은·어두운 화면마다 색약 검사를 통과한 색)이다
+export const CHAPTER_COLOR: Record<string, string> = { '1': 'var(--chapter-1)', '2': 'var(--chapter-2)', '3': 'var(--chapter-3)', '4': 'var(--chapter-4)' };
 
 // 지도 배치(SVG 좌표). 칸 하나가 문제 하나 × 서버 하나다
 const CELL = 8; // 칸 너비
@@ -36,8 +37,8 @@ type Col = {
   x: number;
 };
 
-// chapter: 그 장만 크게 보인다. byObs: 항목 안에서 많이 관찰된 문제부터 놓는다
-function layout(data: ProblemsData, chapter: string | null = null, byObs = false) {
+// chapter: 그 장만 크게 보인다. colDir: 항목 안의 문제를 관찰된 서버 수로 정렬(-1 많은 순, 1 적은 순, 0 목차 순)
+function layout(data: ProblemsData, chapter: string | null = null, colDir: -1 | 0 | 1 = 0) {
   const k = chapter ? 2 : 1;
   const cw = CELL * k, step = STEP * k;
   const cols: Col[] = [];
@@ -51,7 +52,7 @@ function layout(data: ProblemsData, chapter: string | null = null, byObs = false
     prevAxis = c.axis;
     const x0 = x;
     const items = c.heads.flatMap(h => h.problems.map(p => ({ h, p })));
-    if (byObs) items.sort((a, b) => b.p.obs.length - a.p.obs.length || a.p.id.localeCompare(b.p.id));
+    if (colDir) items.sort((a, b) => (a.p.obs.length - b.p.obs.length) * colDir || a.p.id.localeCompare(b.p.id));
     for (const { h, p } of items) {
         cols.push({
           id: p.id,
@@ -81,12 +82,16 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
   const { openCell, openProblem, openServer, open } = useProblemQuery();
   const [hover, setHover] = useState<Hover>(null);
   const [chapter, setChapter] = useState<string | null>(null);
-  const [byCount, setByCount] = useState(false);
-  const [byObs, setByObs] = useState(false);
+  // 서버 줄의 순서: '서버'(이름)나 '관찰된 문제'(수) 머리를 누르면 그 기준으로, 다시 누르면 거꾸로
+  const [srvSort, setSrvSort] = useState<{ k: 'name' | 'obs'; dir: 1 | -1 }>({ k: 'name', dir: 1 });
+  const sortBy = (k: 'name' | 'obs') => setSrvSort(o => (o.k === k ? { k, dir: o.dir === 1 ? -1 : 1 } : { k, dir: k === 'obs' ? -1 : 1 }));
+  const arrow = (k: 'name' | 'obs') => (srvSort.k === k ? (srvSort.dir === 1 ? ' ↑' : ' ↓') : ' ↕');
+  // 문제 열의 순서: '관찰된 서버' 머리를 누를 때마다 많은 순 → 적은 순 → 목차 순
+  const [colDir, setColDir] = useState<-1 | 0 | 1>(0);
   const [pinned, setPinned] = useState<Set<string>>(new Set());
   const [q, setQ] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
-  const { cols, groups, chapters, width, cw, step } = useMemo(() => layout(data, chapter, byObs), [data, chapter, byObs]);
+  const { cols, groups, chapters, width, cw, step } = useMemo(() => layout(data, chapter, colDir), [data, chapter, colDir]);
   // 검색: 서버 이름이나 문제 번호·이름. 맞는 줄과 열만 진하게 남긴다
   const ql = q.trim().toLowerCase();
   const colHit = (c: Col) => !ql || `${c.id} ${c.name}`.toLowerCase().includes(ql);
@@ -106,8 +111,11 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
     () =>
       data.servers
         .map(s => ({ name: s, n: cols.filter(c => c.obs.has(s)).length }))
-        .sort((a, b) => (byCount ? b.n - a.n : 0) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
-    [data, cols, byCount],
+        .sort((a, b) => {
+          const byName = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+          return srvSort.k === 'obs' ? (a.n - b.n) * srvSort.dir || byName : byName * srvSort.dir;
+        }),
+    [data, cols, srvSort],
   );
   const maxObs = Math.max(...cols.map(c => c.obs.size), 1);
   const maxServer = Math.max(...servers.map(s => s.n), 1);
@@ -177,18 +185,6 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
           </button>
         ))}
         <span className={styles.sep} />
-        <button
-          type="button"
-          className={`${styles.filter} ${byCount && byObs ? styles.filterOn : ''}`}
-          onClick={() => {
-            const on = !(byCount && byObs);
-            setByCount(on);
-            setByObs(on);
-          }}
-          title="서버와 문제를 관찰이 많은 순서로"
-        >
-          관찰 많은 순
-        </button>
         {pinned.size > 0 && (
           <button type="button" className={styles.filter} onClick={() => setPinned(new Set())}>
             고정 풀기 ({pinned.size})
@@ -300,8 +296,25 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
                 <rect key="open" x={mapX + c.x - 1.5} y={BAND_H + ID_H} width={cw + 3} height={H - BAND_H - ID_H} rx={2} className={styles.openCol} />
               ) : null,
             )}
-          <text x={mapX + width + 16} y={top - 6} className={styles.totalHead}>
-            관찰된 문제
+          {/* 열 머리: 누르면 항목 안의 문제 열을 관찰된 서버 수로 정렬한다 */}
+          <text x={LABEL_W - 12} y={BAND_H + ID_H + BAR_H / 2 + 4} textAnchor="end"
+            className={`${styles.totalHead} ${styles.sortHead} ${colDir ? styles.sortOn : ''}`}
+            onClick={e => { e.stopPropagation(); setColDir(d => (d === 0 ? -1 : d === -1 ? 1 : 0)); }}>
+            관찰된 서버{colDir === -1 ? ' ↓' : colDir === 1 ? ' ↑' : ' ↕'}
+            <title>항목 안의 문제를 관찰된 서버 수로 정렬 (많은 순 → 적은 순 → 목차 순)</title>
+          </text>
+          {/* 줄 머리: 누르면 서버 줄을 그 기준으로 정렬한다 */}
+          <text x={LABEL_W - 12} y={top - 6} textAnchor="end"
+            className={`${styles.totalHead} ${styles.sortHead} ${srvSort.k === 'name' ? styles.sortOn : ''}`}
+            onClick={e => { e.stopPropagation(); sortBy('name'); }}>
+            서버{arrow('name')}
+            <title>서버 이름 순으로 정렬</title>
+          </text>
+          <text x={mapX + width + 16} y={top - 6}
+            className={`${styles.totalHead} ${styles.sortHead} ${srvSort.k === 'obs' ? styles.sortOn : ''}`}
+            onClick={e => { e.stopPropagation(); sortBy('obs'); }}>
+            관찰된 문제{arrow('obs')}
+            <title>관찰된 문제 수로 정렬</title>
           </text>
         </svg>
 

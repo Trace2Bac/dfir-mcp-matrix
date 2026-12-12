@@ -2,14 +2,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './Insights.module.css';
 import { ASTM_LABEL, type ProblemsData } from './ProblemDetails';
 import { CHAPTER_COLOR } from './ProblemMap';
+import ProblemCharts from './ProblemCharts';
 
 // 첫 화면 지도 아래의 세 가지 보기: 흔한 문제 순위, 서버 × 장 약점, 원인·결과로 이어진 문제.
 // 문제를 누르면 지도와 같은 패널(open)이 열린다.
 
-type Open = (cell: string | null, problem?: string | null, server?: string | null) => void;
-type Prob = {
+export type Open = (cell: string | null, problem?: string | null, server?: string | null) => void;
+export type Prob = {
   id: string; name: string; axis: string; cell: string; cellName: string;
   den: number; obs: string[]; cases: number; cwe: string[]; cweName: string[]; astm: string[];
+  purpose: string[]; common: number; // 훼손되는 목적, PoC 발생 가능성이 높음인 사례 수
 };
 
 function useProbs(data: ProblemsData): Prob[] {
@@ -27,6 +29,7 @@ function useProbs(data: ProblemsData): Prob[] {
           id: p.id, name: p.name, axis: c.axis, cell: c.id, cellName: c.name,
           den: p.den, obs: p.obs, cases: casesByProblem[p.id] ?? 0,
           cwe: p.cwe ?? [], cweName: p.cweName ?? [], astm: p.astm ?? [],
+          purpose: p.purpose ?? [], common: p.common ?? 0,
         })),
       ),
     );
@@ -535,6 +538,7 @@ export default function Insights({ data, open }: { data: ProblemsData; open: Ope
   const probs = useProbs(data);
   return (
     <div className={styles.wrap}>
+      <ProblemCharts data={data} probs={probs} open={open} />
       <ProblemTable data={data} probs={probs} open={open} />
       <ServerTable data={data} probs={probs} open={open} />
       <CauseRing data={data} probs={probs} open={open} />
