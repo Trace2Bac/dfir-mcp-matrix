@@ -69,12 +69,12 @@ function Chips({ data, value, onChange }: { data: ProblemsData; value: string; o
   );
 }
 
-// 1. 흔한 문제: 기능이 있는 서버 중 관찰된 서버 비율
+// 1. 흔한 문제: 구현한 서버 중 관찰된 서버 비율
 function ProblemTable({ data, probs, open }: { data: ProblemsData; probs: Prob[]; open: Open }) {
   const [ch, setCh] = useState('');
   const [sort, setSort] = useState({ k: 'share', dir: -1 });
   const [all, setAll] = useState(false);
-  const [minDen, setMinDen] = useState(true); // 기능 있는 서버가 적으면 비율이 쉽게 100%가 되므로 기본으로 뺀다
+  const [minDen, setMinDen] = useState(true); // 구현한 서버가 적으면 비율이 쉽게 100%가 되므로 기본으로 뺀다
   const key: Record<string, (p: Prob) => number | string> = {
     id: p => p.id, name: p => p.name, share: share, obs: p => p.obs.length, cases: p => p.cases,
   };
@@ -89,12 +89,12 @@ function ProblemTable({ data, probs, open }: { data: ProblemsData; probs: Prob[]
     <section className={styles.section}>
       <h2 className={styles.h2}>어떤 문제가 가장 흔한가</h2>
       <p className={styles.lead}>
-        기능이 있는 서버 중 문제가 나온 비율입니다. 위에 있을수록 먼저 지킬 곳입니다.
+        구현한 서버 중 문제가 나온 비율입니다. 위에 있을수록 먼저 지킬 곳입니다.
       </p>
       <div className={styles.tools}>
         <Chips data={data} value={ch} onChange={setCh} />
         <label className={styles.check}>
-          <input type="checkbox" checked={minDen} onChange={e => setMinDen(e.target.checked)} /> 서버 5곳 이상
+          <input type="checkbox" checked={minDen} onChange={e => setMinDen(e.target.checked)} /> 구현한 서버 5곳 이상
         </label>
       </div>
       <div className={styles.tableWrap}>
@@ -225,7 +225,7 @@ function ServerTable({ data, probs, open }: { data: ProblemsData; probs: Prob[];
                         type="button"
                         className={`${styles.heat} ${on ? styles.heatOn : ''}`}
                         disabled={!x.o.length}
-                        title={`${r.s} · ${x.ch}장: 기능 있는 문제 ${x.d}개 중 ${x.o.length}개 관찰`}
+                        title={`${r.s} · ${x.ch}장: 구현한 문제 ${x.d}개 중 ${x.o.length}개 관찰`}
                         style={{ background: x.d ? `color-mix(in srgb, ${CHAPTER_COLOR[x.ch]} ${Math.round(12 + 88 * t)}%, var(--ifm-background-color))` : 'transparent', color: t > 0.55 ? '#fff' : undefined }}
                         onClick={() => setPick(on ? null : { s: r.s, ch: x.ch })}
                       >
@@ -245,7 +245,7 @@ function ServerTable({ data, probs, open }: { data: ProblemsData; probs: Prob[];
       {pick && picked && (
         <div>
           <p>
-            <b>{pick.s}</b> · {pick.ch}장 {data.chapters[pick.ch]}: 기능 있는 문제 {picked.d}개 중 {picked.o.length}개 관찰
+            <b>{pick.s}</b> · {pick.ch}장 {data.chapters[pick.ch]}: 구현한 문제 {picked.d}개 중 {picked.o.length}개 관찰
           </p>
           <ul>
             {picked.o.map(p => (

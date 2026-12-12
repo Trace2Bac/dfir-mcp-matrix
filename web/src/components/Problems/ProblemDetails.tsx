@@ -14,7 +14,7 @@ export type ProblemCellData = {
 export const ASTM_LABEL: Record<string, string> = {
   INCOMP: '불완전', INAC_EX: '없는 것을 있다고 함', INAC_ALT: '내용 변경', INAC_AS: '잘못된 연결', INAC_COR: '손상 감지 못함', MISINT: '오해를 부르는 표시',
 };
-// 서버별 마지막 판정. obs 관찰됨, ok 관찰되지 않음이고, 없는 서버는 기능 없음이다(tools/problems_build.py)
+// 서버별 마지막 판정. obs 관찰됨, ok 관찰되지 않음이고, 없는 서버는 기능 없음(화면에서는 미구현)이다(tools/problems_build.py)
 export type State = { s: 'obs' | 'ok'; est?: boolean; commit?: string; date?: string };
 export type ProblemsData = { chapters: Record<string, string>; servers: string[]; cells: ProblemCellData[]; updated_at?: string };
 
@@ -98,7 +98,7 @@ export function ProblemDetails({ cell, openProblem, openServer, onOpen }: Props)
                     </div>
                   ) : null}
                   <div style={{ fontSize: '0.8rem', color: 'var(--ifm-color-emphasis-700)', margin: '0.2rem 0 0.35rem' }}>
-                    {p.obsOnly ? <>관찰됨 {p.obs.length}</> : <>기능 있음 {p.den} · 관찰됨 {p.obs.length}</>}
+                    {p.obsOnly ? <>관찰됨 {p.obs.length}</> : <>구현 {p.den} · 관찰됨 {p.obs.length}</>}
                     {(() => {
                       const run = Object.values(p.ver).filter(ms => ms.some(m => m !== '코드 확인')).length;
                       return run > 0 ? <> · 실행 검증 {run}</> : null;

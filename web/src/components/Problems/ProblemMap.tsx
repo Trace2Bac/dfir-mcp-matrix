@@ -194,7 +194,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         <span className={styles.legend}>
           <i className={styles.lgObs} /> 관찰됨
           <i className={styles.lgScope} /> 관찰되지 않음
-          <i className={styles.lgNone} /> 기능 없음
+          <i className={styles.lgNone} /> 미구현
         </span>
       </div>
 
@@ -341,14 +341,14 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
             <div className={styles.tipName}>{hc.name}</div>
             <div className={styles.tipMeta}>소제목 {hc.head}</div>
             <div className={styles.tipMeta}>
-              관찰됨 {hc.obs.size}{hc.obsOnly ? '' : ` / 기능 있는 서버 ${hc.den}`}
+              관찰됨 {hc.obs.size}{hc.obsOnly ? '' : ` / 구현 ${hc.den}`}
             </div>
             {hs && (
               <div className={styles.tipServer}>
                 <b>{hs.name}</b>:{' '}
                 {(() => {
                   const st = hc.st[hs.name];
-                  if (!st) return '기능 없음';
+                  if (!st) return '미구현';
                   const name = st.s === 'obs' ? '관찰됨' : '관찰되지 않음';
                   return `${name} · ${st.commit} (${st.date})`;
                 })()}

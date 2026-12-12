@@ -259,9 +259,12 @@ def commit_link(x, sn):
     return f"[`{sn['커밋'][:7]}`](https://github.com/{r}/tree/{sn['커밋']})"
 
 BADGE = {"관찰됨": "pm-hit", "관찰되지 않음": "pm-ok", "확인 안 함": "pm-unk", "기능 없음": ""}
+# 화면에 보이는 판정 이름. 데이터와 판정 기준의 '기능 없음'은 화면에서 '미구현'으로 보인다
+SHOW = {"기능 없음": "미구현"}
+show = lambda state: SHOW.get(state, state)
 
 def badge(st):
-    out = f'<span className="pm-state {BADGE[st["state"]]}">{st["state"]}</span>'
+    out = f'<span className="pm-state {BADGE[st["state"]]}">{show(st["state"])}</span>'
     return out
 
 NOTE = "모든 판정은 적힌 커밋 기준이며, 서버의 현재 버전과 다를 수 있다."
@@ -378,8 +381,8 @@ for c in cells:
         has_class = any(cwe_of(prob[g]) or astm_of(prob[g]) for g in ids)
         only_obs = all(g in obs_only for g in ids)
         lines += (["| 문제 | 원인(CWE) · 결과(ASTM) | 관찰된 서버 |", "|---|---|---|"] if only_obs
-                  else ["| 문제 | 원인(CWE) · 결과(ASTM) | 기능 있음 | 관찰됨 |", "|---|---|---|---|"] if has_class
-                  else ["| 문제 | 기능 있음 | 관찰됨 |", "|---|---|---|"])
+                  else ["| 문제 | 원인(CWE) · 결과(ASTM) | 구현 | 관찰됨 |", "|---|---|---|---|"] if has_class
+                  else ["| 문제 | 구현 | 관찰됨 |", "|---|---|---|"])
         for gid in ids:
             p = prob[gid]
             on, unk = applies(gid)
@@ -434,13 +437,13 @@ for c in cells:
                 summary = f"관찰됨 {cnt['관찰됨']}" + (
                     f" · 관찰되지 않음 {len(not_seen)} ({', '.join(not_seen)})" if not_seen else "")
             else:
-                summary = " · ".join(f"{k} {cnt[k]}" for k in ("관찰됨", "관찰되지 않음", "기능 없음"))
+                summary = " · ".join(f"{show(k)} {cnt[k]}" for k in ("관찰됨", "관찰되지 않음", "기능 없음"))
             pl += ["## 서버별 판정", "", summary, "",
                    "| 서버 | 판정 | 확인 커밋 | 근거 |", "|---|---|---|---|"]
             for x in rows:
                 st = ST[(gid, x)]
                 hist = [e for e in history[(gid, x)] if e["state"] != "기능 없음" or e is history[(gid, x)][-1]]
-                where = " → ".join(f"{e['state']} {commit_link(x, e['snap'])}" for e in hist) if len(hist) > 1 else (
+                where = " → ".join(f"{show(e['state'])} {commit_link(x, e['snap'])}" for e in hist) if len(hist) > 1 else (
                     commit_link(x, st["snap"]) if st["snap"] else "")
                 n = len(ev.get(x, []))
                 parts = ([f"[코드 {n}건](#{x.lower()})"] if n else []) + [

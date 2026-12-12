@@ -69,7 +69,7 @@ function Legend({ data, off, toggle }: { data: ProblemsData; off?: Set<string>; 
   );
 }
 
-// 1. 우선순위 지도: 가로는 기능이 있는 서버 가운데 관찰된 비율, 세로는 그 문제 사례 가운데 PoC 발생 가능성이 높음(common)인 비율.
+// 1. 우선순위 지도: 가로는 구현한 서버 가운데 관찰된 비율, 세로는 그 문제 사례 가운데 PoC 발생 가능성이 높음(common)인 비율.
 // 오른쪽 위일수록 여러 서버에 퍼져 있고 실제 조사에서도 잘 생기는 문제다
 function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[]; open: Open }) {
   const [minDen, setMinDen] = useState(true);
@@ -126,7 +126,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
       <div className={styles.controls}>
         <Legend data={data} off={off} toggle={ch => setOff(s => { const n = new Set(s); n.has(ch) ? n.delete(ch) : n.add(ch); return n; })} />
         <label className={styles.check}>
-          <input type="checkbox" checked={minDen} onChange={e => setMinDen(e.target.checked)} /> 기능이 있는 서버 5곳 이상
+          <input type="checkbox" checked={minDen} onChange={e => setMinDen(e.target.checked)} /> 구현한 서버 5곳 이상
         </label>
       </div>
       <div className={styles.mapRow}>
@@ -142,7 +142,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
             </g>
           ))}
           <text x={sx(1) - 8} y={sy(1) + 18} textAnchor="end" className={styles.zoneLabel}>널리 퍼지고 발생 가능성 높음</text>
-          <text x={(sx(0) + sx(1)) / 2} y={H - 6} textAnchor="middle" className={styles.axisLabel}>관찰된 서버 비율 (기능이 있는 서버 중)</text>
+          <text x={(sx(0) + sx(1)) / 2} y={H - 6} textAnchor="middle" className={styles.axisLabel}>관찰된 서버 비율 (구현한 서버 중)</text>
           <text transform={`translate(14 ${(sy(0) + sy(1)) / 2}) rotate(-90)`} textAnchor="middle" className={styles.axisLabel}>발생 가능성이 높은 사례 비율</text>
           {pts.map(({ p, x, y }) => {
             const r = radius(p);
