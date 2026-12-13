@@ -74,12 +74,11 @@ function ProblemTable({ data, probs, open }: { data: ProblemsData; probs: Prob[]
   const [ch, setCh] = useState('');
   const [sort, setSort] = useState({ k: 'share', dir: -1 });
   const [all, setAll] = useState(false);
-  const [minDen, setMinDen] = useState(true); // 구현한 서버가 적으면 비율이 쉽게 100%가 되므로 기본으로 뺀다
   const key: Record<string, (p: Prob) => number | string> = {
     id: p => p.id, name: p => p.name, share: share, obs: p => p.obs.length, cases: p => p.cases,
   };
   const rows = probs
-    .filter(p => (!ch || p.axis === ch) && (!minDen || p.den >= 5))
+    .filter(p => !ch || p.axis === ch)
     .sort((a, b) => {
       const x = key[sort.k](a), y = key[sort.k](b);
       return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || b.obs.length - a.obs.length || a.id.localeCompare(b.id);
@@ -93,9 +92,6 @@ function ProblemTable({ data, probs, open }: { data: ProblemsData; probs: Prob[]
       </p>
       <div className={styles.tools}>
         <Chips data={data} value={ch} onChange={setCh} />
-        <label className={styles.check}>
-          <input type="checkbox" checked={minDen} onChange={e => setMinDen(e.target.checked)} /> 구현한 서버 5곳 이상
-        </label>
       </div>
       <div className={styles.tableWrap}>
         <table className={styles.table}>

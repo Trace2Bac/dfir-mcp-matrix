@@ -73,7 +73,6 @@ function Legend({ data, off, toggle }: { data: ProblemsData; off?: Set<string>; 
 // 1. 우선순위 지도: 가로는 구현한 서버 가운데 관찰된 비율, 세로는 관찰된 서버 가운데 PoC 발생 가능성이 높음(common)인 사례가 있는 서버의 비율.
 // 오른쪽 위일수록 여러 서버에 퍼져 있고 실제 조사에서도 잘 생기는 문제다
 function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[]; open: Open }) {
-  const [minDen, setMinDen] = useState(true);
   const [off, setOff] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   const { show, hide, node } = useTip(box);
@@ -81,12 +80,12 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
   const pts = useMemo(
     () =>
       probs
-        .filter(p => p.obs.length > 0 && p.den > 0 && (!minDen || p.den >= 5) && !off.has(p.axis))
+        .filter(p => p.obs.length > 0 && p.den > 0 && !off.has(p.axis))
         .map(p => ({ p, x: p.obs.length / p.den, y: p.commonServers.length / p.obs.length }))
         .sort((a, b) => b.p.obs.length - a.p.obs.length), // 큰 점을 먼저 그려 작은 점이 위에 보인다
-    [probs, minDen, off],
+    [probs, off],
   );
-  // 제목의 분모: 숨긴 장을 뺀 모든 문제(첫 화면 위 숫자와 같은 기준). 점은 '구현한 서버 5곳 이상'으로 더 거를 수 있다
+  // 제목의 분모: 숨긴 장을 뺀 모든 문제(첫 화면 위 숫자와 같은 기준)
   const shown = probs.filter(p => p.obs.length > 0 && !off.has(p.axis));
   const maxObs = Math.max(1, ...probs.map(p => p.obs.length));
   const hot = pts.filter(d => d.x >= 0.5 && d.y >= 0.5);
@@ -128,9 +127,6 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
       <h2 className={styles.h2}>문제 {shown.length}개 중 {hot.length}개는 서버 절반 이상에서 나오고, 발생 가능성도 높습니다</h2>
       <div className={styles.controls}>
         <Legend data={data} off={off} toggle={ch => setOff(s => { const n = new Set(s); n.has(ch) ? n.delete(ch) : n.add(ch); return n; })} />
-        <label className={styles.check}>
-          <input type="checkbox" checked={minDen} onChange={e => setMinDen(e.target.checked)} /> 구현한 서버 5곳 이상
-        </label>
       </div>
       <div className={styles.mapRow}>
       <div className={`${styles.chartBox} ${styles.wide}`} ref={box} onMouseLeave={hide}>
