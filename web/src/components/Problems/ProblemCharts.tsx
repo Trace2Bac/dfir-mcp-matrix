@@ -253,7 +253,7 @@ function StackedBars({ data, title, head, rows, full, desc }: { data: ProblemsDa
                           <>
                             <div className={styles.tipHead}><i style={{ background: CHAPTER_COLOR[c] }} />{r.label} · {c}장</div>
                             {desc?.[r.key] && <div className={styles.tipName}>{desc[r.key]}</div>}
-                            <div className={styles.tipRow}><span>관찰된 곳</span><b>{fmt(r.byCh[c])}</b></div>
+                            <div className={styles.tipRow}><span>관찰</span><b>{fmt(r.byCh[c])}</b></div>
                             <div className={styles.tipRow}><span>{r.label} 중</span><b>{pct(r.byCh[c] / total(r))}</b></div>
                           </>
                         ))} />
@@ -302,7 +302,7 @@ function rowsBy(probs: Prob[], keys: string[], of: (p: Prob) => string[], label:
 export default function ProblemCharts({ data, probs, open }: { data: ProblemsData; probs: Prob[]; open: Open }) {
   const purposeRows = useMemo(() => rowsBy(probs, PURPOSES, p => p.purpose, k => k), [probs]);
   const astmRows = useMemo(() => rowsBy(probs, ASTMS, p => p.astm, k => ASTM_LABEL[k] ?? k), [probs]);
-  // 원인: 관찰된 곳이 많은 CWE 10개. 이름은 문제 데이터의 한국어 이름을 쓴다
+  // 원인: 관찰이 많은 CWE 10개. 이름은 문제 데이터의 한국어 이름을 쓴다
   const cweRows = useMemo(() => {
     const name: Record<string, string> = {};
     const cases: Record<string, number> = {};
@@ -320,11 +320,11 @@ export default function ProblemCharts({ data, probs, open }: { data: ProblemsDat
       <Legend data={data} />
       <div className={styles.pair}>
         <StackedBars data={data} title="훼손되는 목적" rows={purposeRows} desc={PURPOSE_DESC}
-          head={`가장 많이 훼손되는 것은 ${purposeRows[0]?.label} (${fmt(sum(purposeRows[0]))}곳)`} />
+          head={`가장 많이 훼손되는 것은 ${purposeRows[0]?.label} (관찰 ${fmt(sum(purposeRows[0]))}건)`} />
         <StackedBars data={data} title="잘못된 결과의 종류" rows={astmRows} desc={ASTM_DESC}
-          head={`가장 흔한 잘못된 결과는 ${astmRows[0]?.label} (${fmt(sum(astmRows[0]))}곳)`} />
+          head={`가장 흔한 잘못된 결과는 ${astmRows[0]?.label} (관찰 ${fmt(sum(astmRows[0]))}건)`} />
         <StackedBars data={data} title="원인 (CWE)" rows={cweRows} full
-          head={`가장 흔한 원인은 CWE-${cweRows[0]?.label} (${fmt(sum(cweRows[0]))}곳)`} />
+          head={`가장 흔한 원인은 CWE-${cweRows[0]?.label} (관찰 ${fmt(sum(cweRows[0]))}건)`} />
       </div>
     </>
   );
