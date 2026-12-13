@@ -9,6 +9,8 @@ import Insights from './Insights';
 // 장마다 한 가지 색. 관찰된 칸, 장 띠, 문제별 막대에 같이 쓴다.
 // 값은 custom.css의 --chapter-N(밝은·어두운 화면마다 색약 검사를 통과한 색)이다
 export const CHAPTER_COLOR: Record<string, string> = { '1': 'var(--chapter-1)', '2': 'var(--chapter-2)', '3': 'var(--chapter-3)', '4': 'var(--chapter-4)' };
+// 장 색 위에 쓰는 글자색(custom.css --chapter-N-ink)
+export const CHAPTER_INK: Record<string, string> = { '1': 'var(--chapter-1-ink)', '2': 'var(--chapter-2-ink)', '3': 'var(--chapter-3-ink)', '4': 'var(--chapter-4-ink)' };
 
 // 지도 배치(SVG 좌표). 칸 하나가 문제 하나 × 서버 하나다
 const CELL = 8; // 칸 너비
@@ -213,11 +215,21 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
           {chapters.map(ch => (
             <g key={ch.axis} opacity={dim(ch.axis) ? 0.25 : 1}>
               <rect x={mapX + ch.x0} y={0} width={ch.x1 - ch.x0} height={BAND_H - 6} rx={4} fill={CHAPTER_COLOR[ch.axis]} />
-              <text x={mapX + ch.x0 + 8} y={BAND_H - 10} className={styles.bandText}>
-                {/* 띠가 좁으면 장 번호만 */}
-                {(ch.x1 - ch.x0) * 1 > data.chapters[ch.axis].length * 12 + 20 ? `${ch.axis} ${data.chapters[ch.axis]}` : `${ch.axis}장`}
-                <title>{`${ch.axis} ${data.chapters[ch.axis]}`}</title>
-              </text>
+              {(() => {
+                // 띠가 좁으면 글자를 줄이고(9.5px까지), 그래도 넘치면 띠 폭에 맞춰 좁힌다. 이름은 늘 보인다
+                const label = `${ch.axis} ${data.chapters[ch.axis]}`;
+                const em = [...label].reduce((n, c) => n + (/[\u3131-\uD79D]/.test(c) ? 1 : 0.55), 0);
+                const room = ch.x1 - ch.x0 - 16;
+                const size = Math.max(9.5, Math.min(12, room / em));
+                return (
+                  <text x={mapX + ch.x0 + 8} y={BAND_H - 10} className={styles.bandText}
+                    style={{ fill: CHAPTER_INK[ch.axis], fontSize: size }}
+                    {...(size * em > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {})}>
+                    {label}
+                    <title>{label}</title>
+                  </text>
+                );
+              })()}
             </g>
           ))}
           {/* 항목 번호 */}
@@ -331,7 +343,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
             }}
           >
             <div className={styles.tipHead}>
-              <span className={styles.tipId} style={{ background: CHAPTER_COLOR[hc.axis] }}>
+              <span className={styles.tipId} style={{ background: CHAPTER_COLOR[hc.axis], color: CHAPTER_INK[hc.axis] }}>
                 {hc.id}
               </span>
               <span className={styles.tipCell}>

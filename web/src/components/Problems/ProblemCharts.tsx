@@ -85,6 +85,8 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
         .sort((a, b) => b.p.cases - a.p.cases), // 큰 점을 먼저 그려 작은 점이 위에 보인다
     [probs, minDen, off],
   );
+  // 제목의 분모: 숨긴 장을 뺀 모든 문제(첫 화면 위 숫자와 같은 기준). 점은 '구현한 서버 5곳 이상'으로 더 거를 수 있다
+  const shown = probs.filter(p => !off.has(p.axis));
   const maxCases = Math.max(1, ...probs.map(p => p.cases));
   const hot = pts.filter(d => d.x >= 0.5 && d.y >= 0.5);
   const W = 1000, H = 520, L = 56, R = 20, T = 18, B = 48;
@@ -122,7 +124,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.h2}>문제 {pts.length}개 중 {hot.length}개는 서버 절반 이상에서 나오고, 발생 가능성도 높습니다</h2>
+      <h2 className={styles.h2}>문제 {shown.length}개 중 {hot.length}개는 서버 절반 이상에서 나오고, 발생 가능성도 높습니다</h2>
       <div className={styles.controls}>
         <Legend data={data} off={off} toggle={ch => setOff(s => { const n = new Set(s); n.has(ch) ? n.delete(ch) : n.add(ch); return n; })} />
         <label className={styles.check}>
@@ -141,7 +143,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
               <text x={sx(0) - 8} y={sy(t) + 4} textAnchor="end" className={styles.tick}>{pct(t)}</text>
             </g>
           ))}
-          <text x={sx(1) - 8} y={sy(1) + 18} textAnchor="end" className={styles.zoneLabel}>널리 퍼지고 발생 가능성 높음</text>
+          <text x={sx(1) - 8} y={sy(1) + 18} textAnchor="end" className={styles.zoneLabel}>서버 절반 이상 · 발생 가능성 높음</text>
           <text x={(sx(0) + sx(1)) / 2} y={H - 6} textAnchor="middle" className={styles.axisLabel}>관찰된 서버 비율 (구현한 서버 중)</text>
           <text transform={`translate(14 ${(sy(0) + sy(1)) / 2}) rotate(-90)`} textAnchor="middle" className={styles.axisLabel}>발생 가능성이 높은 사례 비율</text>
           {pts.map(({ p, x, y }) => {
@@ -168,7 +170,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
         {node}
       </div>
       <div className={styles.hotList}>
-        <div className={styles.hotHead}>널리 퍼지고 발생 가능성 높은 문제 {hot.length}개</div>
+        <div className={styles.hotHead}>서버 절반 이상 · 발생 가능성 높은 문제 {hot.length}개</div>
         <ol>
           {[...hot].sort((a, b) => b.p.cases - a.p.cases).map(({ p, x, y }) => (
             <li key={p.id}>

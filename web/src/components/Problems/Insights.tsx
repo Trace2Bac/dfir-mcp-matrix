@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './Insights.module.css';
 import { ASTM_LABEL, type ProblemsData } from './ProblemDetails';
-import { CHAPTER_COLOR } from './ProblemMap';
+import { CHAPTER_COLOR, CHAPTER_INK } from './ProblemMap';
 import ProblemCharts from './ProblemCharts';
 
 // 첫 화면 지도 아래의 세 가지 보기: 흔한 문제 순위, 서버 × 장 약점, 원인·결과로 이어진 문제.
@@ -226,7 +226,7 @@ function ServerTable({ data, probs, open }: { data: ProblemsData; probs: Prob[];
                         className={`${styles.heat} ${on ? styles.heatOn : ''}`}
                         disabled={!x.o.length}
                         title={`${r.s} · ${x.ch}장: 구현한 문제 ${x.d}개 중 ${x.o.length}개 관찰`}
-                        style={{ background: x.d ? `color-mix(in srgb, ${CHAPTER_COLOR[x.ch]} ${Math.round(12 + 88 * t)}%, var(--ifm-background-color))` : 'transparent', color: t > 0.55 ? '#fff' : undefined }}
+                        style={{ background: x.d ? `color-mix(in srgb, ${CHAPTER_COLOR[x.ch]} ${Math.round(12 + 88 * t)}%, var(--ifm-background-color))` : 'transparent', color: t > 0.55 ? CHAPTER_INK[x.ch] : undefined }}
                         onClick={() => setPick(on ? null : { s: r.s, ch: x.ch })}
                       >
                         {!x.d ? '–' : mode === 'ratio' ? pct(t) : `${x.o.length}/${x.d}`}
