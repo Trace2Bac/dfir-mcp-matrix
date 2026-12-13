@@ -11,7 +11,7 @@ export type Open = (cell: string | null, problem?: string | null, server?: strin
 export type Prob = {
   id: string; name: string; axis: string; cell: string; cellName: string;
   den: number; obs: string[]; cases: number; cwe: string[]; cweName: string[]; astm: string[];
-  purpose: string[]; common: number; // 훼손되는 목적, PoC 발생 가능성이 높음인 사례 수
+  purpose: string[]; commonServers: string[]; // 훼손되는 목적, PoC 발생 가능성이 높음인 사례가 있는 서버
 };
 
 function useProbs(data: ProblemsData): Prob[] {
@@ -29,7 +29,7 @@ function useProbs(data: ProblemsData): Prob[] {
           id: p.id, name: p.name, axis: c.axis, cell: c.id, cellName: c.name,
           den: p.den, obs: p.obs, cases: casesByProblem[p.id] ?? 0,
           cwe: p.cwe ?? [], cweName: p.cweName ?? [], astm: p.astm ?? [],
-          purpose: p.purpose ?? [], common: p.common ?? 0,
+          purpose: p.purpose ?? [], commonServers: p.commonServers ?? [],
         })),
       ),
     );

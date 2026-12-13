@@ -5,7 +5,8 @@ import { CHAPTER_COLOR } from './ProblemMap';
 import type { Open, Prob } from './Insights';
 
 // 첫 화면 차트: 문제의 우선순위(얼마나 퍼졌나 × 발생 가능성),
-// 무엇이 훼손되나(목적), 어떤 잘못된 결과가 나오나(ASTM). 수는 모두 관찰된 사례 수다.
+// 무엇이 훼손되나(목적), 어떤 잘못된 결과가 나오나(ASTM), 원인(CWE).
+// 수는 사례가 아니라 관찰된 '문제 × 서버' 칸이다. 2·4장은 같은 꼴 사례를 아직 합치지 않아 사례 수로 세면 부풀기 때문이다.
 
 const PURPOSES = ['결과 정확성', '추적성', '증거 무결성', '기밀성', '시스템 안전'];
 const ASTMS = ['INCOMP', 'MISINT', 'INAC_AS', 'INAC_EX', 'INAC_COR', 'INAC_ALT'];
@@ -69,7 +70,7 @@ function Legend({ data, off, toggle }: { data: ProblemsData; off?: Set<string>; 
   );
 }
 
-// 1. 우선순위 지도: 가로는 구현한 서버 가운데 관찰된 비율, 세로는 그 문제 사례 가운데 PoC 발생 가능성이 높음(common)인 비율.
+// 1. 우선순위 지도: 가로는 구현한 서버 가운데 관찰된 비율, 세로는 관찰된 서버 가운데 PoC 발생 가능성이 높음(common)인 사례가 있는 서버의 비율.
 // 오른쪽 위일수록 여러 서버에 퍼져 있고 실제 조사에서도 잘 생기는 문제다
 function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[]; open: Open }) {
   const [minDen, setMinDen] = useState(true);
@@ -80,21 +81,21 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
   const pts = useMemo(
     () =>
       probs
-        .filter(p => p.cases > 0 && p.den > 0 && (!minDen || p.den >= 5) && !off.has(p.axis))
-        .map(p => ({ p, x: p.obs.length / p.den, y: p.common / p.cases }))
-        .sort((a, b) => b.p.cases - a.p.cases), // 큰 점을 먼저 그려 작은 점이 위에 보인다
+        .filter(p => p.obs.length > 0 && p.den > 0 && (!minDen || p.den >= 5) && !off.has(p.axis))
+        .map(p => ({ p, x: p.obs.length / p.den, y: p.commonServers.length / p.obs.length }))
+        .sort((a, b) => b.p.obs.length - a.p.obs.length), // 큰 점을 먼저 그려 작은 점이 위에 보인다
     [probs, minDen, off],
   );
   // 제목의 분모: 숨긴 장을 뺀 모든 문제(첫 화면 위 숫자와 같은 기준). 점은 '구현한 서버 5곳 이상'으로 더 거를 수 있다
-  const shown = probs.filter(p => !off.has(p.axis));
-  const maxCases = Math.max(1, ...probs.map(p => p.cases));
+  const shown = probs.filter(p => p.obs.length > 0 && !off.has(p.axis));
+  const maxObs = Math.max(1, ...probs.map(p => p.obs.length));
   const hot = pts.filter(d => d.x >= 0.5 && d.y >= 0.5);
   const W = 1000, H = 520, L = 56, R = 20, T = 18, B = 48;
   const sx = (v: number) => L + v * (W - L - R);
   const sy = (v: number) => T + (1 - v) * (H - T - B);
-  const radius = (p: Prob) => 3.5 + 13 * Math.sqrt(p.cases / maxCases);
+  const radius = (p: Prob) => 3.5 + 13 * Math.sqrt(p.obs.length / maxObs);
 
-  // 이름표는 오른쪽 위에서 사례가 많은 것부터 붙이되, 이미 붙인 이름표나 다른 점과 겹치면 자리를 바꾸거나 뺀다
+  // 이름표는 오른쪽 위에서 관찰된 서버가 많은 것부터 붙이되, 이미 붙인 이름표나 다른 점과 겹치면 자리를 바꾸거나 뺀다
   const labels = useMemo(() => {
     const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
     const out: Record<string, { x: number; y: number; anchor: 'start' | 'end' | 'middle' }> = {};
@@ -104,7 +105,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
         const r = radius(p), cx = sx(x), cy = sy(y);
         return cx + r > b.x0 && cx - r < b.x1 && cy + r > b.y0 && cy - r < b.y1;
       });
-    for (const { p, x, y } of [...hot].sort((a, b) => b.p.cases - a.p.cases).slice(0, 8)) {
+    for (const { p, x, y } of [...hot].sort((a, b) => b.p.obs.length - a.p.obs.length || b.y - a.y).slice(0, 8)) {
       const r = radius(p), cx = sx(x), cy = sy(y), w = p.id.length * 7.2 + 4, h = 14;
       const tries: [number, number, 'start' | 'end' | 'middle'][] = [
         [cx - r - 5, cy + 4, 'end'], [cx + r + 5, cy + 4, 'start'], [cx, cy - r - 6, 'middle'], [cx, cy + r + 14, 'middle'],
@@ -133,7 +134,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
       </div>
       <div className={styles.mapRow}>
       <div className={`${styles.chartBox} ${styles.wide}`} ref={box} onMouseLeave={hide}>
-        <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="img" aria-label="문제별 관찰 서버 비율과 발생 가능성이 높은 사례 비율">
+        <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="img" aria-label="문제별 관찰 서버 비율과 발생 가능성이 높은 사례가 있는 서버 비율">
           <rect x={sx(0.5)} y={sy(1)} width={sx(1) - sx(0.5)} height={sy(0.5) - sy(1)} className={styles.hotZone} rx={6} />
           {ticks.map(t => (
             <g key={t}>
@@ -143,9 +144,8 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
               <text x={sx(0) - 8} y={sy(t) + 4} textAnchor="end" className={styles.tick}>{pct(t)}</text>
             </g>
           ))}
-          <text x={sx(1) - 8} y={sy(1) + 18} textAnchor="end" className={styles.zoneLabel}>서버 절반 이상 · 발생 가능성 높음</text>
           <text x={(sx(0) + sx(1)) / 2} y={H - 6} textAnchor="middle" className={styles.axisLabel}>관찰된 서버 비율 (구현한 서버 중)</text>
-          <text transform={`translate(14 ${(sy(0) + sy(1)) / 2}) rotate(-90)`} textAnchor="middle" className={styles.axisLabel}>발생 가능성이 높은 사례 비율</text>
+          <text transform={`translate(14 ${(sy(0) + sy(1)) / 2}) rotate(-90)`} textAnchor="middle" className={styles.axisLabel}>발생 가능성이 높은 사례가 있는 서버 비율 (관찰된 서버 중)</text>
           {pts.map(({ p, x, y }) => {
             const r = radius(p);
             return (
@@ -155,7 +155,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
                     <div className={styles.tipHead}><i style={{ background: CHAPTER_COLOR[p.axis] }} />{p.id}</div>
                     <div className={styles.tipName}>{p.name}</div>
                     <div className={styles.tipRow}><span>관찰된 서버</span><b>{p.obs.length}/{p.den} ({pct(x)})</b></div>
-                    <div className={styles.tipRow}><span>발생 가능성 높은 사례</span><b>{p.common}/{p.cases} ({pct(y)})</b></div>
+                    <div className={styles.tipRow}><span>발생 가능성 높은 사례가 있는 서버</span><b>{p.commonServers.length}/{p.obs.length} ({pct(y)})</b></div>
                   </>
                 ))}>
                 <circle cx={sx(x)} cy={sy(y)} r={Math.max(r, 8)} className={styles.hit} />
@@ -172,13 +172,13 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
       <div className={styles.hotList}>
         <div className={styles.hotHead}>서버 절반 이상 · 발생 가능성 높은 문제 {hot.length}개</div>
         <ol>
-          {[...hot].sort((a, b) => b.p.cases - a.p.cases).map(({ p, x, y }) => (
+          {[...hot].sort((a, b) => b.p.obs.length - a.p.obs.length || b.y - a.y).map(({ p, x, y }) => (
             <li key={p.id}>
               <button type="button" onClick={() => open(p.cell, p.id)} title={p.name}>
                 <i style={{ background: CHAPTER_COLOR[p.axis] }} />
                 <span className={styles.hotId}>{p.id}</span>
                 <span className={styles.hotName}>{p.name}</span>
-                <span className={styles.hotNum}>서버 {p.obs.length}/{p.den} · 발생 가능성 높음 {pct(y)} · 사례 {p.cases}</span>
+                <span className={styles.hotNum}>서버 {p.obs.length}/{p.den} · 발생 가능성 높음 {p.commonServers.length}/{p.obs.length}</span>
               </button>
             </li>
           ))}
@@ -189,7 +189,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
   );
 }
 
-// 2·3. 장별로 쌓은 가로 막대. 줄은 목적이나 결과 범주이고, 칸은 장마다 관찰된 사례 수다
+// 2·3. 장별로 쌓은 가로 막대. 줄은 목적이나 결과 범주이고, 칸은 장마다 관찰된 문제 × 서버 칸 수다
 type Row = { key: string; label: string; byCh: Record<string, number>; servers: number };
 function StackedBars({ data, title, head, rows, full, desc }: { data: ProblemsData; title: string; head: string; rows: Row[]; full?: boolean; desc?: Record<string, string> }) {
   const box = useRef<HTMLDivElement>(null);
@@ -253,8 +253,8 @@ function StackedBars({ data, title, head, rows, full, desc }: { data: ProblemsDa
                           <>
                             <div className={styles.tipHead}><i style={{ background: CHAPTER_COLOR[c] }} />{r.label} · {c}장</div>
                             {desc?.[r.key] && <div className={styles.tipName}>{desc[r.key]}</div>}
-                            <div className={styles.tipRow}><span>사례</span><b>{fmt(r.byCh[c])}</b></div>
-                            <div className={styles.tipRow}><span>{r.label} 사례 중</span><b>{pct(r.byCh[c] / total(r))}</b></div>
+                            <div className={styles.tipRow}><span>관찰된 곳</span><b>{fmt(r.byCh[c])}</b></div>
+                            <div className={styles.tipRow}><span>{r.label} 중</span><b>{pct(r.byCh[c] / total(r))}</b></div>
                           </>
                         ))} />
                     );
@@ -290,7 +290,7 @@ function rowsBy(probs: Prob[], keys: string[], of: (p: Prob) => string[], label:
       const servers = new Set<string>();
       for (const p of probs) {
         if (!of(p).includes(k)) continue;
-        byCh[p.axis] = (byCh[p.axis] ?? 0) + p.cases;
+        byCh[p.axis] = (byCh[p.axis] ?? 0) + p.obs.length;
         p.obs.forEach(s => servers.add(s));
       }
       return { key: k, label: label(k), byCh, servers: servers.size };
@@ -302,14 +302,14 @@ function rowsBy(probs: Prob[], keys: string[], of: (p: Prob) => string[], label:
 export default function ProblemCharts({ data, probs, open }: { data: ProblemsData; probs: Prob[]; open: Open }) {
   const purposeRows = useMemo(() => rowsBy(probs, PURPOSES, p => p.purpose, k => k), [probs]);
   const astmRows = useMemo(() => rowsBy(probs, ASTMS, p => p.astm, k => ASTM_LABEL[k] ?? k), [probs]);
-  // 원인: 사례가 많은 CWE 10개. 이름은 문제 데이터의 한국어 이름을 쓴다
+  // 원인: 관찰된 곳이 많은 CWE 10개. 이름은 문제 데이터의 한국어 이름을 쓴다
   const cweRows = useMemo(() => {
     const name: Record<string, string> = {};
     const cases: Record<string, number> = {};
     for (const p of probs)
       p.cwe.forEach((c, i) => {
         name[c] = p.cweName[i] ?? c;
-        cases[c] = (cases[c] ?? 0) + p.cases;
+        cases[c] = (cases[c] ?? 0) + p.obs.length;
       });
     const top = Object.keys(cases).sort((a, b) => cases[b] - cases[a]).slice(0, 10);
     return rowsBy(probs, top, p => p.cwe, k => `${k.replace('CWE-', '')} ${name[k]}`);
@@ -320,11 +320,11 @@ export default function ProblemCharts({ data, probs, open }: { data: ProblemsDat
       <Legend data={data} />
       <div className={styles.pair}>
         <StackedBars data={data} title="훼손되는 목적" rows={purposeRows} desc={PURPOSE_DESC}
-          head={`가장 많이 훼손되는 것은 ${purposeRows[0]?.label} (${fmt(sum(purposeRows[0]))}건)`} />
+          head={`가장 많이 훼손되는 것은 ${purposeRows[0]?.label} (${fmt(sum(purposeRows[0]))}곳)`} />
         <StackedBars data={data} title="잘못된 결과의 종류" rows={astmRows} desc={ASTM_DESC}
-          head={`가장 흔한 잘못된 결과는 ${astmRows[0]?.label} (${fmt(sum(astmRows[0]))}건)`} />
+          head={`가장 흔한 잘못된 결과는 ${astmRows[0]?.label} (${fmt(sum(astmRows[0]))}곳)`} />
         <StackedBars data={data} title="원인 (CWE)" rows={cweRows} full
-          head={`가장 흔한 원인은 CWE-${cweRows[0]?.label} (${fmt(sum(cweRows[0]))}건)`} />
+          head={`가장 흔한 원인은 CWE-${cweRows[0]?.label} (${fmt(sum(cweRows[0]))}곳)`} />
       </div>
     </>
   );
