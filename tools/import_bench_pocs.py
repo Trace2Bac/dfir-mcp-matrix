@@ -32,7 +32,7 @@ TOPS = ("pocs", "manual-pocs")  # manual-pocs는 bench 실행기를 Docker 밖�
 SERVER_NAME = {"cyber-incident-triage": "Cyber-Incident-Investigation-and-Triage-MCP-Server", "savvydfir-mcp": "SAVVYDFIR-MCP", "camel": "Camel", "mcp-dfir": "mcp_dfir", "wireshark-mcp": "Wireshark-MCP", "volpilot": "VolPilot", "wiremcp": "WireMCP", "myirteam": "MyIRTeam"}
 
 
-# 모델 확인의 영향 갈래(bench pocs/README.md "Impact groups")와 가까운 ASTM 범주, 관련 OWASP 항목
+# 모델 확인의 영향 유형(bench pocs/README.md "Impact groups")와 가까운 ASTM 범주, 관련 OWASP 항목
 IMPACT = {
     "A": "없음을 사실로(INCOMP / LLM09)",
     "B": "일부를 전체로(INCOMP, MISINT / LLM09)",
@@ -41,7 +41,7 @@ IMPACT = {
     "E": "원인 오해·우회(LLM06, ASI02)",
     "F": "실패를 성공으로(MISINT / ASI08, ASI06)",
     "G": "다른 대상과 혼동(INAC_AS, INAC_EX / LLM09, ASI08)",
-    "H": "포기·문맥 초과(LLM10)",
+    "H": "포기·컨텍스트 초과(LLM10)",
     "I": "비밀·내부 정보 유출(LLM02, MCP01, ASI02)",
 }
 VERDICT_KO = (("found", "일치"), ("partial", "부분"), ("missed", "놓침"), ("false positive", "오탐"))
@@ -73,7 +73,7 @@ def model_memo(r, poc):
         return ""
     group = re.search(r"^\s+impact:\s*([A-I])\s*$", poc, re.M)
     text = "모델 " + ", ".join(parts)
-    return text + (f", 갈래 {group[1]} {IMPACT[group[1]]}" if group else "")
+    return text + (f", 유형 {group[1]} {IMPACT[group[1]]}" if group else "")
 
 
 def is_poc_link(url):
