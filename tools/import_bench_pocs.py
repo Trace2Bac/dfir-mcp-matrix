@@ -11,10 +11,10 @@ poc.yaml의 realism이 forced(억지)인 PoC는 가져오지 않는다(그 사�
 이 스크립트가 넣은 줄(근거가 bench 사이트의 PoC 화면이거나 bench 저장소의 pocs/, manual-pocs/를 가리키는 줄)만 지우고 다시 쓰며, 사람이 적은 줄은 그대로 둔다.
 근거 링크는 bench 사이트의 그 사례 PoC 화면(한국어)이다. 결과를 bench에 커밋하고 올린 뒤에 돌린다.
 
-패치 실험(experiments/EXP-*/, harness: poc, status: done)도 같은 장에 한 줄씩 넣는다. 사례ID는 실험이 쓴 PoC이고,
-근거는 bench 사이트의 실험 화면이다. 모델 질문이 있고 수정 후 판정한 실행이 있으면 방법은 모델 실험(수준 에이전트)이고,
-수정 전보다 수정 후에 속은 비율(놓침과 오탐)이 낮으면 영향 있음, 아니면 영향 없음이다.
-모델 질문이 없거나 수정 후 판정한 실행이 없으면 방법은 시험(수준 MCP 연결)이고, 수정 후 결함 장면이 모두 사라졌으면 통과다.
+패치 실험(experiments/EXP-*/, harness: poc, status: done)도 같은 장에 넣는다. 사례ID는 실험이 쓴 PoC이고,
+근거는 bench 사이트의 실험 화면이다. 모델 없이 돌린 수정 전후 결과가 있으면 방법이 서버 실험(수준 MCP 연결)인 줄을 넣고,
+수정 후 결함 장면이 모두 사라졌으면 통과다. 모델 질문이 있고 수정 전후에 판정한 모델 실행이 있으면 방법이 모델 실험(수준 에이전트)인
+줄을 하나 더 넣고, 수정 전보다 수정 후에 속은 비율(놓침과 오탐)이 낮으면 영향 있음, 아니면 영향 없음이다.
 """
 import csv, json, os, re, subprocess, sys
 
@@ -113,25 +113,32 @@ def scripted(edir, label):
     return (int(m[1]), int(m[2])) if m else None
 
 
-def exp_row(bench, eid, case_ch, base):
-    """패치 실험 한 줄, 넣지 않으면 (None, 까닭)"""
+def exp_rows(bench, eid, case_ch, base):
+    """패치 실험 하나의 줄(서버 실험, 모델 실험), 넣지 않으면 ([], 까닭)"""
     edir = os.path.join(bench, "experiments", eid)
     y = open(os.path.join(edir, "experiment.yaml"), encoding="utf-8").read()
     field = lambda k: (re.search(rf"^{k}:\s*(\S+)", y, re.M) or [None, ""])[1]
     if field("harness") != "poc":
-        return None, "harness: poc가 아님"
+        return [], "harness: poc가 아님"
     if field("status") != "done":
-        return None, "끝나지 않은 실험"
+        return [], "끝나지 않은 실험"
     case = field("poc")
     where = case_ch.get(case)
     if not where:
-        return None, f"근거에 없는 사례ID {case}"
+        return [], f"근거에 없는 사례ID {case}"
     ch, problem, server = where
     before, after = exp_counts(edir, "before"), exp_counts(edir, "after")
     misled = lambda c: (c.get("missed", 0) + c.get("false positive", 0), sum(c.values()))
     models = [m for m in after if m in before]
     row = {"문제ID": problem, "사례ID": case, "서버": server, "커밋": base.get(server, ""), "근거": f"{EXP_URL}/{eid}"}
-    if re.search(r"^model_questions:", y, re.M) and models:
+    asked = re.search(r"^model_questions:", y, re.M)
+    out = []
+    b, a = scripted(edir, "before"), scripted(edir, "after")
+    if a:
+        note = "; 수정 후 모델 실행은 판정할 수 없었음" if asked and not models else ""
+        out.append(row | {"방법": "서버 실험", "수준": "MCP 연결", "결과": "통과" if a[0] == a[1] else "실패",
+                          "메모": f"{eid}: 결함 장면이 사라진 질문 수정 전 {b[0] if b else '?'}/{b[1] if b else '?'} → 수정 후 {a[0]}/{a[1]}(모델 없이){note}"})
+    if asked and models:
         parts, better = [], False
         for m in models:
             (bk, bn), (ak, an) = misled(before[m]), misled(after[m])
@@ -139,15 +146,10 @@ def exp_row(bench, eid, case_ch, base):
             fmt = lambda c: ", ".join(f"{EXP_KO[v]} {c[v]}" for v in VERDICTS if c.get(v))
             name = m.removeprefix("claude-").split("-")[0].capitalize()
             parts.append(f"{name} 수정 전 {fmt(before[m])} → 수정 후 {fmt(after[m])}")
-        row |= {"방법": "모델 실험", "수준": "에이전트", "결과": "영향 있음" if better else "영향 없음", "메모": f"{eid}: " + "; ".join(parts)}
-        return row, None
-    b, a = scripted(edir, "before"), scripted(edir, "after")
-    if not a:
-        return None, "스크립트 실행 결과 없음"
-    note = "" if not re.search(r"^model_questions:", y, re.M) else "; 수정 후 모델 실행은 판정할 수 없었음"
-    row |= {"방법": "시험", "수준": "MCP 연결", "결과": "통과" if a[0] == a[1] else "실패",
-            "메모": f"{eid}: 결함 장면이 사라진 질문 수정 전 {b[0] if b else '?'}/{b[1] if b else '?'} → 수정 후 {a[0]}/{a[1]}(모델 없이){note}"}
-    return row, None
+        out.append(row | {"방법": "모델 실험", "수준": "에이전트", "결과": "영향 있음" if better else "영향 없음", "메모": f"{eid}: " + "; ".join(parts)})
+    if not out:
+        return [], "스크립트 실행 결과 없음"
+    return out, None
 
 
 def read(path):
@@ -246,10 +248,10 @@ def main():
     for eid in sorted(os.listdir(edir)) if os.path.isdir(edir) else []:
         if not os.path.exists(os.path.join(edir, eid, "experiment.yaml")):
             continue
-        row, why = exp_row(bench, eid, case_ch, base)
-        if row:
+        got, why = exp_rows(bench, eid, case_ch, base)
+        for row in got:
             exps[case_ch[row["사례ID"]][0]].append(row)
-        elif why not in ("harness: poc가 아님",):
+        if not got and why not in ("harness: poc가 아님",):
             skipped.append((eid, why))
 
     for ch in chapters:

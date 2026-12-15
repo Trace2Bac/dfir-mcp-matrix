@@ -8,7 +8,7 @@ python tools/import_bench_pocs_ch13.py <dfir-mcp-bench 저장소 경로>
 - 판정은 그 모델 폴더 바로 아래 run-N/review.yaml만 센다. 1·3장 모델 실험은 수정 전과 후를 판정 10번으로 고정했고,
   그 밖의 실행은 beyond-first-10-judged/와 not-judged/에 두므로 세지 않는다.
 
-나머지(PoC 줄, 시험 줄, bench 커밋 확인, 근거 링크, 사람이 적은 줄 유지)는 공용 도구와 같다.
+나머지(PoC 줄, 서버 실험 줄, bench 커밋 확인, 근거 링크, 사람이 적은 줄 유지)는 공용 도구와 같다.
 공용 도구를 장을 적지 않고 돌리면 1·3장 줄을 다시 쓰므로, 공용 도구는 ch2,ch4를 적어서 돌린다.
 """
 import os, re, sys
