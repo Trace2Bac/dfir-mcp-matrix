@@ -23,9 +23,7 @@ const LABEL_W = 214; // 서버 이름
 const BAND_H = 26; // 장 띠
 const ID_H = 22; // 항목 번호
 const BAR_H = 56; // 문제별 관찰 서버 수 막대
-const TOTAL_W = 120; // 서버별 합계 막대
-const DEN_W = 52; // 서버별 구현한 문제 수
-const RATE_W = 110; // 서버별 관찰 비율(관찰 / 구현) 막대
+const TOTAL_W = 120; // 서버별 합계 막대(관찰 수나 관찰 비율)
 
 type Col = {
   id: string;
@@ -86,10 +84,15 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
   const { openCell, openProblem, openServer, open } = useProblemQuery();
   const [hover, setHover] = useState<Hover>(null);
   const [chapter, setChapter] = useState<string | null>(null);
-  // 서버 줄의 순서: '서버'(이름), '관찰된 문제'(수), '구현'(수), '비율' 머리를 누르면 그 기준으로, 다시 누르면 거꾸로
-  type SrvKey = 'name' | 'obs' | 'den' | 'rate';
+  // 서버 줄의 순서: '서버'(이름), '관찰 수', '비율' 머리를 누르면 그 기준으로, 다시 누르면 거꾸로.
+  // 오른쪽 막대는 마지막으로 고른 '관찰 수'나 '비율'을 보인다
+  type SrvKey = 'name' | 'obs' | 'rate';
   const [srvSort, setSrvSort] = useState<{ k: SrvKey; dir: 1 | -1 }>({ k: 'name', dir: 1 });
-  const sortBy = (k: SrvKey) => setSrvSort(o => (o.k === k ? { k, dir: o.dir === 1 ? -1 : 1 } : { k, dir: k === 'name' ? 1 : -1 }));
+  const [metric, setMetric] = useState<'obs' | 'rate'>('obs');
+  const sortBy = (k: SrvKey) => {
+    if (k !== 'name') setMetric(k);
+    setSrvSort(o => (o.k === k ? { k, dir: o.dir === 1 ? -1 : 1 } : { k, dir: k === 'name' ? 1 : -1 }));
+  };
   const arrow = (k: SrvKey) => (srvSort.k === k ? (srvSort.dir === 1 ? ' ↑' : ' ↓') : ' ↕');
   // 문제 열의 순서: '관찰된 서버' 머리를 누를 때마다 많은 순 → 적은 순 → 목차 순
   const [colDir, setColDir] = useState<-1 | 0 | 1>(0);
@@ -122,7 +125,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
           return { name: s, n, den, rate: den ? n / den : 0 };
         })
         .sort((a, b) => {
-          const val = (r: typeof a) => (srvSort.k === 'den' ? r.den : srvSort.k === 'rate' ? r.rate : r.n);
+          const val = (r: typeof a) => (srvSort.k === 'rate' ? r.rate : r.n);
           const byName = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
           return srvSort.k === 'name' ? byName * srvSort.dir : (val(a) - val(b)) * srvSort.dir || byName;
         }),
@@ -133,7 +136,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
 
   const top = BAND_H + ID_H + BAR_H + 10;
   const mapX = LABEL_W;
-  const W = mapX + width + 16 + TOTAL_W + DEN_W + RATE_W;
+  const W = mapX + width + 16 + TOTAL_W;
   const H = top + servers.length * ROW + 4;
   const dim = (_axis: string) => false; // 장을 고르면 그 장만 그린다
 
@@ -303,18 +306,18 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
                       fill={st?.s === 'obs' ? CHAPTER_COLOR[c.axis] : undefined} opacity={op} />
                   );
                 })}
-                <rect x={mapX + width + 16} y={y + 2} width={(s.n / maxServer) * (TOTAL_W - 34)} height={CELL_H - 4} rx={2} className={styles.totalBar} />
-                <text x={mapX + width + 16 + (s.n / maxServer) * (TOTAL_W - 34) + 5} y={y + CELL_H - 3} className={styles.totalText}>
-                  {s.n}
-                </text>
-                <text x={mapX + width + 16 + TOTAL_W + DEN_W - 14} y={y + CELL_H - 3} textAnchor="end" className={styles.totalText}>
-                  {s.den}
-                </text>
-                <rect x={mapX + width + 16 + TOTAL_W + DEN_W} y={y + 2} width={s.rate * (RATE_W - 40)} height={CELL_H - 4} rx={2} className={styles.totalBar} />
-                <text x={mapX + width + 16 + TOTAL_W + DEN_W + s.rate * (RATE_W - 40) + 5} y={y + CELL_H - 3} className={styles.totalText}>
-                  {Math.round(s.rate * 100)}%
-                  <title>{`${s.name}: 구현한 문제 ${s.den}개 중 ${s.n}개 관찰`}</title>
-                </text>
+                {(() => {
+                  const v = metric === 'rate' ? s.rate : s.n / maxServer;
+                  return (
+                    <>
+                      <rect x={mapX + width + 16} y={y + 2} width={v * (TOTAL_W - 40)} height={CELL_H - 4} rx={2} className={styles.totalBar} />
+                      <text x={mapX + width + 16 + v * (TOTAL_W - 40) + 5} y={y + CELL_H - 3} className={styles.totalText}>
+                        {metric === 'rate' ? `${Math.round(s.rate * 100)}%` : s.n}
+                        <title>{`${s.name}: 구현한 문제 ${s.den}개 중 ${s.n}개 관찰`}</title>
+                      </text>
+                    </>
+                  );
+                })()}
               </g>
             );
           })}
@@ -339,23 +342,18 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
             서버{arrow('name')}
             <title>서버 이름 순으로 정렬</title>
           </text>
-          <text x={mapX + width + 16} y={top - 6}
-            className={`${styles.totalHead} ${styles.sortHead} ${srvSort.k === 'obs' ? styles.sortOn : ''}`}
-            onClick={e => { e.stopPropagation(); sortBy('obs'); }}>
-            관찰된 문제{arrow('obs')}
-            <title>관찰된 문제 수로 정렬</title>
-          </text>
-          <text x={mapX + width + 16 + TOTAL_W + DEN_W - 14} y={top - 6} textAnchor="end"
-            className={`${styles.totalHead} ${styles.sortHead} ${srvSort.k === 'den' ? styles.sortOn : ''}`}
-            onClick={e => { e.stopPropagation(); sortBy('den'); }}>
-            구현{arrow('den')}
-            <title>그 서버가 구현한 문제 수(미구현이 아닌 칸)로 정렬</title>
-          </text>
-          <text x={mapX + width + 16 + TOTAL_W + DEN_W} y={top - 6}
-            className={`${styles.totalHead} ${styles.sortHead} ${srvSort.k === 'rate' ? styles.sortOn : ''}`}
-            onClick={e => { e.stopPropagation(); sortBy('rate'); }}>
-            비율{arrow('rate')}
-            <title>구현한 문제 중 관찰된 비율로 정렬</title>
+          <text x={mapX + width + 16} y={top - 6} className={styles.totalHead}>
+            <tspan className={`${styles.sortHead} ${metric === 'obs' ? styles.sortOn : ''}`}
+              onClick={e => { e.stopPropagation(); sortBy('obs'); }}>
+              관찰 수{srvSort.k === 'obs' ? arrow('obs') : ''}
+              <title>관찰된 문제 수를 보이고 그 순으로 정렬</title>
+            </tspan>
+            <tspan dx={6}>/</tspan>
+            <tspan dx={6} className={`${styles.sortHead} ${metric === 'rate' ? styles.sortOn : ''}`}
+              onClick={e => { e.stopPropagation(); sortBy('rate'); }}>
+              비율{srvSort.k === 'rate' ? arrow('rate') : ''}
+              <title>구현한 문제 중 관찰된 비율을 보이고 그 순으로 정렬</title>
+            </tspan>
           </text>
         </svg>
 
