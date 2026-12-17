@@ -167,7 +167,7 @@ const config: Config = {
     },
   } satisfies Preset.ThemeConfig,
   plugins: [
-    // 구현 가이드라인(L2). 원고는 dfir-mcp-standard-docs/L2이고 tools/guide_sync.py가 guide/로 옮긴다
+    // 구현 가이드라인. 원고는 guide/에서 바로 고친다
     [
       '@docusaurus/plugin-content-docs',
       {

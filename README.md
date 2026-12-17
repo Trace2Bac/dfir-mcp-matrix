@@ -28,6 +28,7 @@
 ```
 problems/_data/   문제 매트릭스의 원본 데이터(CSV)                         → problems/_data/README.md
 problems/         CSV에서 만든 페이지. 손으로 고치지 않는다
+guide/            구현 가이드라인 원고(Guide 탭). 여기서 바로 고친다
 tools/            problems_build.py(CSV → 페이지), problems_export_from_ledger.py(근거 대장 → CSV)
 web/              화면(Docusaurus)
 .github/workflows/matrix.yml   배포 태그(v<날짜>)를 올릴 때만 빌드 후 GitHub Pages에 배포
