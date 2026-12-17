@@ -217,7 +217,7 @@ probs_in = C.defaultdict(list)
 for p in probs:
     probs_in[p["소제목ID"]].append(p["문제ID"])
 # 검증 방법(약한 것부터). 모든 사례는 코드 확인에서 시작하고, 실행한 검증은 verifications.csv에 쌓는다
-METHODS = ["코드 확인", "PoC", "회귀 테스트", "서버 실험", "모델 실험"]
+METHODS = ["코드 확인", "PoC", "서버 실험", "모델 실험"]
 RESULTS = {"재현됨", "재현 안 됨", "통과", "실패", "영향 있음", "영향 없음"}
 ver_by = C.defaultdict(list)
 case_index = {}  # 사례ID → 문제 화면의 그 사례 앵커. 웹의 /case/<사례ID>가 쓴다
@@ -471,7 +471,7 @@ for c in cells:
                            "", body, "", "</Case>", ""]
             vs = [v for x in repo for v in ver_by.get((gid, x), [])]
             if vs:
-                pl += ["## 실행 검증", "", "코드 확인 밖에 실행으로 확인한 기록이다. 방법은 PoC, 회귀 테스트, 서버 실험, 모델 실험이고, 수준은 함수 직접 호출, MCP 연결, 에이전트(모델 포함)다.", "",
+                pl += ["## 실행 검증", "", "코드 확인 밖에 실행으로 확인한 기록이다. 방법은 PoC, 서버 실험, 모델 실험이고, 수준은 함수 직접 호출, MCP 연결, 에이전트(모델 포함)다.", "",
                        "| 서버 | 방법 | 수준 | 커밋 | 결과 | 근거 | 메모 |", "|---|---|---|---|---|---|---|"]
                 for v in vs:
                     r, cm = repo[v["서버"]]
