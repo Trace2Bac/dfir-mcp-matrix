@@ -4,7 +4,7 @@ sidebar_position: 0
 
 # 제4장 결과 정보와 전달 관리
 
-[전체 목차](../index.md) · [참고문헌](../references.md)
+[참고문헌](../references.md)
 
 4개 절, 15개 세부 가이드라인으로 구성한다.
 
@@ -37,4 +37,3 @@ sidebar_position: 0
   - [4.4.2 외부 전송 자료 제한](4.4.md#guideline-4-4-2)
   - [4.4.3 외부 연결 기본값과 목적지 제한](4.4.md#guideline-4-4-3)
 
-[전체 목차](../index.md)

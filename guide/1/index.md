@@ -4,7 +4,7 @@ sidebar_position: 0
 
 # 제1장 증거와 조사 관리
 
-[전체 목차](../index.md) · [참고문헌](../references.md)
+[참고문헌](../references.md)
 
 5개 절, 21개 세부 가이드라인으로 구성한다.
 
@@ -45,4 +45,3 @@ sidebar_position: 0
   - [1.5.3 증거 기준값 보관과 대조](1.5.md#guideline-1-5-3)
   - [1.5.4 수집 시 시스템 변경 관리](1.5.md#guideline-1-5-4)
 
-[전체 목차](../index.md)

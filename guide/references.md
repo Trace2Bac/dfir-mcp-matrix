@@ -4,8 +4,6 @@ sidebar_position: 9
 
 # 참고문헌
 
-[전체 목차](index.md)
-
 서론과 각 절의 최종 원고 하단 참고자료를 동일한 내용으로 모아 열람할 수 있도록 정리했다. 절마다 실제 활용 범위가 다르므로 문헌이 여러 절에 등장할 수 있다. 문헌은 해당 문제의 원칙 또는 구현 참고자료이며, 특정 프로젝트 구현을 외부 표준의 필수 요구사항으로 확대 해석하지 않는다. 기존 ISO·TTA 등 전문 및 일부 조항의 독립 확인은 미완료이며, 문헌 전체의 접근성이나 실행 환경 호환성을 보증하지 않는다. 공식 발행처·표준 목록·버전별 저장소 및 CWE 식별자에 대응하는 링크를 보완했다. 링크 추가는 인용 조항의 전문 확인이나 개별 URL 전체의 접근성 검증 완료를 의미하지 않는다.
 
 ## 절별 참고자료 목차
@@ -281,4 +279,3 @@ sidebar_position: 9
 - [Volatility 3 v2.28.0, CLI Manual, --offline](<https://volatility3.readthedocs.io/en/v2.28.0/vol-cli.html>).
 - [Model Context Protocol, Specification 2026-07-28, Server > Tools > Security Considerations (클라이언트 권고와 서버의 별도 전송 통제 구분)](<https://modelcontextprotocol.io/specification/2026-07-28/server/tools#security-considerations>).
 
-[전체 목차](index.md)

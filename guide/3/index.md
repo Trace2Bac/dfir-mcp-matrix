@@ -4,7 +4,7 @@ sidebar_position: 0
 
 # 제3장 호출 기록과 파생물 관리
 
-[전체 목차](../index.md) · [참고문헌](../references.md)
+[참고문헌](../references.md)
 
 2개 절, 7개 세부 가이드라인으로 구성한다.
 
@@ -25,4 +25,3 @@ sidebar_position: 0
   - [3.2.2 파생물 생성과 갱신](3.2.md#guideline-3-2-2)
   - [3.2.3 파생물 조회와 재사용](3.2.md#guideline-3-2-3)
 
-[전체 목차](../index.md)

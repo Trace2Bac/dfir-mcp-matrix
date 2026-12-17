@@ -4,7 +4,7 @@ sidebar_position: 0
 
 # 제2장 도구 정의와 실행 관리
 
-[전체 목차](../index.md) · [참고문헌](../references.md)
+[참고문헌](../references.md)
 
 2개 절, 9개 세부 가이드라인으로 구성한다.
 
@@ -27,4 +27,3 @@ sidebar_position: 0
   - [2.2.4 경로 검증](2.2.md#guideline-2-2-4)
   - [2.2.5 외부 명령 인자 구성](2.2.md#guideline-2-2-5)
 
-[전체 목차](../index.md)
