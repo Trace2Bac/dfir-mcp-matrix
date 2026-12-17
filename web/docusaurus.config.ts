@@ -37,6 +37,11 @@ const config: Config = {
 
   onBrokenLinks: 'warn',
 
+  // 가이드(guide/*.md)는 MDX가 아닌 일반 Markdown으로 읽는다. 문제 페이지(.mdx)는 그대로 MDX다
+  markdown: {
+    format: 'detect',
+  },
+
   // 문제 화면 패널이 페이지를 ?embed=1로 열면, 그리기 전에 data-embed를 붙여 머리·사이드바를 숨긴다(custom.css)
   headTags: [
     {
@@ -102,6 +107,13 @@ const config: Config = {
           label: 'Problems',
         },
         {
+          type: 'docSidebar',
+          sidebarId: 'guideSidebar',
+          docsPluginId: 'guide',
+          position: 'left',
+          label: 'Guide',
+        },
+        {
           to: '/analyze',
           label: 'Analyze',
           position: 'left',
@@ -128,6 +140,10 @@ const config: Config = {
               to: '/problems/',
             },
             {
+              label: 'Guide',
+              to: '/guide/',
+            },
+            {
               label: 'Analyze',
               to: '/analyze',
             },
@@ -151,6 +167,18 @@ const config: Config = {
     },
   } satisfies Preset.ThemeConfig,
   plugins: [
+    // 구현 가이드라인(L2). 원고는 dfir-mcp-standard-docs/L2이고 tools/guide_sync.py가 guide/로 옮긴다
+    [
+      '@docusaurus/plugin-content-docs',
+      {
+        id: 'guide',
+        path: '../guide',
+        routeBasePath: 'guide',
+        sidebarPath: './sidebarsGuide.ts',
+        numberPrefixParser: false,
+        remarkPlugins: [noSingleTilde],
+      },
+    ],
     // 문제 매트릭스 화면 데이터(static/data/problems.json)를 problems/_data/problems.json에서 둔다
     problemsDataPlugin,
   ],
@@ -160,9 +188,9 @@ const config: Config = {
       {
         hashed: true,
         language: ["en", "ko"],
-        docsRouteBasePath: ["/problems"],
+        docsRouteBasePath: ["/problems", "/guide"],
         // hashed 색인 이름은 이 폴더들의 파일로 계산한다. 원본 폴더를 주어야 내용이 바뀔 때 새 색인을 받는다.
-        docsDir: ["../problems"],
+        docsDir: ["../problems", "../guide"],
         indexBlog: false,
         highlightSearchTermsOnTargetPage: true,
       },

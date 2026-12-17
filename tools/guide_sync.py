@@ -1,0 +1,81 @@
+"""구현 가이드라인(L2) 원고를 guide/로 옮긴다.
+
+python tools/guide_sync.py <dfir-mcp-standard-docs/L2 경로> [저장소 루트]
+
+원고는 dfir-mcp-standard-docs 저장소의 L2/에서 쓴다. 이 스크립트는 그 파일을 옮기고,
+화면에 필요한 것만 바꾼다. 원고를 고칠 때는 L2/에서 고친 뒤 이 스크립트를 다시 돌린다.
+- 폴더·파일 이름을 문제 매트릭스와 같은 꼴로 바꾼다: 제1장 → 1/, 제1장 제2절 → 1/1.2.md
+  (안내사항 → notice.md, 용어표 → glossary.md, 참고문헌 → references.md, README → 목차 index.md)
+- 바뀐 이름에 맞춰 원고 사이의 링크를 고친다. L2 밖(저장소 README, LICENSE) 링크는 원고 저장소 주소로 바꾼다
+- 사이드바 순서(sidebar_position)를 머리말에 넣고, 장 폴더에 _category_.json(한글 이름, 순서)을 둔다
+"""
+import json, os, re, shutil, sys
+from urllib.parse import unquote
+
+SRC = os.path.abspath(sys.argv[1])
+ROOT = sys.argv[2] if len(sys.argv) > 2 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DST = os.path.join(ROOT, "guide")
+REPO = "https://github.com/Trace2Bac/dfir-mcp-standard-docs/blob/main/"
+TOP = {"README.md": ("index.md", 0), "00_안내사항.md": ("notice.md", 1),
+       "용어표.md": ("glossary.md", 8), "참고문헌.md": ("references.md", 9)}
+LINK = re.compile(r"\]\(([^)\s#]+)(#[^)\s]*)?\)")
+
+
+def chapter(dirname):
+    return int(re.match(r"제(\d+)장", dirname).group(1))
+
+
+def target(rel):
+    """원고 경로(L2 기준) → guide/ 안의 경로와 사이드바 순서"""
+    parts = rel.split("/")
+    if len(parts) == 1:
+        return TOP[parts[0]]
+    ch = chapter(parts[0])
+    if parts[1] == "README.md":
+        return f"{ch}/index.md", 0
+    sec = int(re.match(r"제(\d+)절", parts[1]).group(1))
+    return f"{ch}/{ch}.{sec}.md", sec
+
+
+# 원고 파일을 모두 모아 새 경로를 정한다
+files = {}
+for dirpath, _, names in os.walk(SRC):
+    for name in names:
+        if name.endswith(".md"):
+            rel = os.path.relpath(os.path.join(dirpath, name), SRC).replace(os.sep, "/")
+            files[rel] = target(rel)
+
+
+def fix_links(text, rel):
+    here = os.path.dirname(rel)
+    new_here = os.path.dirname(files[rel][0])
+
+    def sub(m):
+        url, frag = m.group(1), m.group(2) or ""
+        if re.match(r"[a-z]+:", url):
+            return m.group(0)
+        src = os.path.normpath(os.path.join(here, unquote(url))).replace(os.sep, "/")
+        if src in files:
+            return "](" + os.path.relpath(files[src][0], new_here or ".").replace(os.sep, "/") + frag + ")"
+        if src.startswith("../"):
+            return "](" + REPO + src[3:] + frag + ")"
+        return m.group(0)
+
+    return LINK.sub(sub, text)
+
+
+if os.path.isdir(DST):
+    shutil.rmtree(DST)
+for rel, (out, pos) in files.items():
+    path = os.path.join(DST, out)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(os.path.join(SRC, rel), encoding="utf-8") as f:
+        text = fix_links(f.read(), rel)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"---\nsidebar_position: {pos}\n---\n\n{text}")
+    if out.endswith("/index.md"):
+        label = os.path.dirname(rel).replace("_", " ")
+        with open(os.path.join(os.path.dirname(path), "_category_.json"), "w", encoding="utf-8") as f:
+            json.dump({"label": label, "position": chapter(os.path.dirname(rel)) + 2},
+                      f, ensure_ascii=False, indent=2)
+print("guide/ <-", SRC, f"({len(files)} files)")
