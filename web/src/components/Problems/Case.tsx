@@ -52,8 +52,8 @@ function Excerpt({ repo, commit, r }: { repo: string; commit: string; r: Ref }) 
       alive = false;
     };
   }, [repo, commit, r.path]);
-  if (error) return <div className={styles.msg}>코드를 불러오지 못했습니다({error}). 위 링크에서 GitHub로 확인하세요.</div>;
-  if (!lines) return <div className={styles.msg}>코드를 불러오는 중입니다...</div>;
+  if (error) return <div className={styles.msg}>코드를 불러오지 못했다({error}). 위 링크를 누르면 GitHub에서 확인할 수 있다.</div>;
+  if (!lines) return <div className={styles.msg}>코드를 불러오는 중...</div>;
   const from = Math.max(1, r.from - CONTEXT);
   const to = Math.min(lines.length, r.to + CONTEXT, from + MAX_LINES - 1);
   const hi = `{${r.from - from + 1}-${Math.min(r.to, to) - from + 1}}`;

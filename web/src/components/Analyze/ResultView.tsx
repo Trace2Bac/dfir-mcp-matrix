@@ -90,7 +90,7 @@ export default function ResultView({ file, r, texts, blob, initialTool, onTool }
             tools/list JSON(추정)
           </button>
           {onTool && (
-            <button onClick={copyLink} title="저장소와 고른 도구를 담은 링크">{copied ? "복사했습니다" : "링크 복사"}</button>
+            <button onClick={copyLink} title="저장소와 고른 도구를 담은 링크">{copied ? "복사됨" : "링크 복사"}</button>
           )}
         </div>
       </div>

@@ -45,14 +45,14 @@ function parseGitHub(url: string): { owner: string; repo: string; ref: string } 
 // GitHub zip 다운로드는 브라우저에서 막혀 있다(CORS). 파일 목록 API(호출 1번)와 raw 파일은 열려 있어서 이 둘로 받는다
 async function readGitHub({ owner, repo, ref }: { owner: string; repo: string; ref: string }, progress: (s: string) => void): Promise<Source> {
   const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`);
-  if (res.status === 404 || res.status === 422) throw new Error(`저장소를 찾을 수 없습니다: ${owner}/${repo}@${ref} (공개 저장소만 가능)`);
+  if (res.status === 404 || res.status === 422) throw new Error(`저장소를 찾을 수 없다: ${owner}/${repo}@${ref} (공개 저장소만 가능)`);
   if (res.status === 403 || res.status === 429) {
     const reset = Number(res.headers.get('x-ratelimit-reset'));
-    throw new Error(`GitHub API 한도 초과(시간당 60회). ${reset ? `${new Date(reset * 1000).toLocaleTimeString()} 이후` : '잠시 후'} 다시 시도하거나 zip으로 올려 주세요.`);
+    throw new Error(`GitHub API 한도 초과(시간당 60회). ${reset ? `${new Date(reset * 1000).toLocaleTimeString()} 이후` : '잠시 후'} 다시 시도하거나 zip으로 올려야 한다.`);
   }
   if (!res.ok) throw new Error(`GitHub API 오류 ${res.status}`);
   const tree = await res.json();
-  if (tree.truncated) throw new Error('저장소가 커서 파일 목록을 다 받지 못했습니다. zip으로 올려 주세요.');
+  if (tree.truncated) throw new Error('저장소가 커서 파일 목록을 다 받지 못했다. zip으로 올려야 한다.');
   const paths: string[] = tree.tree.filter((e: any) => e.type === 'blob').map((e: any) => e.path);
   const wanted = paths.filter(isWanted);
   const files: [string, string][] = [];
@@ -62,7 +62,7 @@ async function readGitHub({ owner, repo, ref }: { owner: string; repo: string; r
     while (next < wanted.length) {
       const p = wanted[next++];
       const r = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(ref)}/${p.split('/').map(encodeURIComponent).join('/')}`);
-      if (!r.ok) throw new Error(`파일을 받지 못했습니다: ${p} (${r.status})`);
+      if (!r.ok) throw new Error(`파일을 받지 못했다: ${p} (${r.status})`);
       files.push([p, await r.text()]);
       progress(`파일 받는 중… ${files.length}/${wanted.length}`);
     }
@@ -126,7 +126,7 @@ function Analyzer() {
 
   const analyzeUrl = (text: string, tool?: string) => {
     const gh = parseGitHub(text);
-    if (!gh) return setError('링크 형식이 맞지 않습니다. 예: github.com/소유자/저장소');
+    if (!gh) return setError('링크 형식이 맞지 않는다. 예: github.com/소유자/저장소');
     const ref = /^[0-9a-f]{40}$/.test(gh.ref) ? gh.ref.slice(0, 7) : gh.ref;
     const label = `${gh.owner}/${gh.repo}${gh.ref === 'HEAD' ? '' : `@${ref}`}`;
     setQuery({ repo: `${gh.owner}/${gh.repo}`, ref: gh.ref === 'HEAD' ? undefined : gh.ref, tool });
@@ -185,7 +185,7 @@ function Analyzer() {
                     initialTool={result.tool} onTool={result.blob ? onTool : undefined} />
       ) : (
         <p className={styles.notice}>
-          {result.r.language ? `${LANG_NAMES[result.r.language] ?? result.r.language} 서버는 지원하지 않습니다.` : '분석할 소스 파일이 없습니다.'}
+          {result.r.language ? `${LANG_NAMES[result.r.language] ?? result.r.language} 서버는 지원하지 않는다.` : '분석할 소스 파일이 없다.'}
         </p>
       ))}
     </>
@@ -194,7 +194,7 @@ function Analyzer() {
 
 export default function Analyze() {
   return (
-    <Layout title="MCP 서버 분석" description="MCP 서버의 도구, 호출 구조, 코드를 한 화면에서 봅니다.">
+    <Layout title="MCP 서버 분석" description="MCP 서버의 도구, 호출 구조, 코드를 한 화면에서 보여 준다.">
       <main className={styles.page}>
         <h1>MCP 서버 분석</h1>
         <p className={styles.lead}>도구별 호출 구조와 코드</p>

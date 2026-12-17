@@ -124,7 +124,7 @@ function PriorityMap({ data, probs, open }: { data: ProblemsData; probs: Prob[];
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.h2}>문제 {shown.length}개 중 {hot.length}개는 서버 절반 이상에서 나오고, 발생 가능성도 높습니다</h2>
+      <h2 className={styles.h2}>문제 {shown.length}개 중 {hot.length}개는 서버 절반 이상에서 나오고, 발생 가능성도 높다</h2>
       <div className={styles.controls}>
         <Legend data={data} off={off} toggle={ch => setOff(s => { const n = new Set(s); n.has(ch) ? n.delete(ch) : n.add(ch); return n; })} />
       </div>

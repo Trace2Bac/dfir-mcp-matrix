@@ -116,11 +116,11 @@ export default function DepsPanel({ deps, osv, setOsv }: { deps: Deps | null; os
       </p>
 
       {packages.length === 0 ? (
-        <p className={styles.notice}>버전을 정확히 아는 패키지가 없어 조회할 수 없습니다. lock 파일이나 == 고정 버전이 필요합니다.</p>
+        <p className={styles.notice}>버전을 정확히 아는 패키지가 없어 조회할 수 없다. lock 파일이나 == 고정 버전이 필요하다.</p>
       ) : osv.state === "idle" || osv.state === "error" ? (
         <div className={styles.depQuery}>
           <button onClick={run}>osv.dev에서 알려진 취약점 조회</button>
-          <span className={styles.muted}>패키지 이름과 버전이 osv.dev로 전송됩니다.</span>
+          <span className={styles.muted}>패키지 이름과 버전이 osv.dev로 전송된다.</span>
         </div>
       ) : osv.state === "loading" ? (
         <p className={styles.muted}>{osv.status}</p>
@@ -136,8 +136,8 @@ export default function DepsPanel({ deps, osv, setOsv }: { deps: Deps | null; os
               취약점이 알려진 패키지 <b>{osv.result.length}</b>개 (실행용 {mainCount}개) · 취약점 <b>{vulnCount}</b>건
             </p>
             <p className={styles.muted}>
-              의존성 파일에 고정된 버전이 취약 범위에 든다는 뜻입니다. 서버 코드가 그 기능을 쓰는지는 확인하지 않습니다.
-              같은 취약점의 GHSA·PYSEC ID는 하나로 묶었습니다.
+              의존성 파일에 고정된 버전이 취약 범위에 포함된다는 뜻이다. 서버 코드가 그 기능을 쓰는지는 확인하지 않는다.
+              같은 취약점의 GHSA·PYSEC ID는 하나로 묶었다.
             </p>
             <VulnTable result={osv.result} />
           </>

@@ -170,7 +170,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         <div>
           <h1 className={styles.title}>DFIR MCP 문제 지도</h1>
           <p className={styles.lead}>
-            공개 DFIR MCP 서버 {data.servers.length}개에서 어떤 문제가 관찰됐는지 정리한 지도입니다. 칸을 누르면 사례가 열립니다.
+            공개 DFIR MCP 서버 {data.servers.length}개에서 어떤 문제가 관찰됐는지 정리한 지도다. 칸을 누르면 사례가 열린다.
           </p>
         </div>
         <div className={styles.kpis}>
@@ -397,7 +397,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         )}
       </div>
       <p className={styles.note}>
-        서버 이름을 누르면 고정해 비교합니다. 관찰되지 않음은 문제가 없다는 증명이 아니며, 판정은 서버마다 표시된 커밋 기준입니다.
+        서버 이름을 누르면 고정해 비교한다. 관찰되지 않음은 문제가 없다는 증명이 아니며, 판정은 서버마다 표시된 커밋 기준이다.
       </p>
 
       <Insights data={data} open={open} />
@@ -452,6 +452,6 @@ function Kpi({ n, label }: { n: number; label: string }) {
 export default function ProblemMap() {
   const isBrowser = useIsBrowser();
   const data = useProblemsData();
-  if (!isBrowser || !data) return <div className={styles.loading}>데이터를 불러오는 중입니다...</div>;
+  if (!isBrowser || !data) return <div className={styles.loading}>데이터를 불러오는 중...</div>;
   return <ProblemMapView data={data} />;
 }

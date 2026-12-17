@@ -88,7 +88,7 @@ function ProblemTable({ data, probs, open }: { data: ProblemsData; probs: Prob[]
     <section className={styles.section}>
       <h2 className={styles.h2}>어떤 문제가 가장 흔한가</h2>
       <p className={styles.lead}>
-        구현한 서버 중 문제가 나온 비율입니다. 위에 있을수록 먼저 지킬 곳입니다.
+        구현한 서버 중 문제가 나온 비율이다. 위에 있을수록 먼저 지킬 곳이다.
       </p>
       <div className={styles.tools}>
         <Chips data={data} value={ch} onChange={setCh} />
@@ -175,7 +175,7 @@ function ServerTable({ data, probs, open }: { data: ProblemsData; probs: Prob[];
     <section className={styles.section}>
       <h2 className={styles.h2}>서버마다 어느 장이 약한가</h2>
       <p className={styles.lead}>
-        장마다 관찰된 문제의 비율입니다. 칸을 누르면 문제 목록이 오른쪽에 나옵니다.
+        장마다 관찰된 문제의 비율이다. 칸을 누르면 문제 목록이 오른쪽에 나온다.
       </p>
       <div className={styles.chips} role="group" aria-label="표시">
         {(
@@ -237,7 +237,7 @@ function ServerTable({ data, probs, open }: { data: ProblemsData; probs: Prob[];
         </table>
       </div>
       <aside className={styles.side}>
-      {!(pick && picked) && <p className={styles.small}>칸을 누르면 여기에 문제 목록이 나옵니다.</p>}
+      {!(pick && picked) && <p className={styles.small}>칸을 누르면 여기에 문제 목록이 나온다.</p>}
       {pick && picked && (
         <div>
           <p>
@@ -340,8 +340,8 @@ function CauseRing({ data, probs, open }: { data: ProblemsData; probs: Prob[]; o
       <h2 className={styles.h2}>{mode === 'cwe' ? '여러 문제에 공통된 원인' : '결과가 어떻게 틀리나'}</h2>
       <p className={styles.lead}>
         {mode === 'cwe'
-          ? '바깥 점은 문제, 안쪽 원은 여러 문제에 공통된 원인(CWE)입니다. 원을 누르면 그 원인이 있는 문제가 보입니다.'
-          : `안쪽 원은 결과가 틀리는 방식(ASTM 오류 범주)입니다. 선이 없는 ${none}개는 기록이나 기밀이 훼손되는 문제입니다.`}
+          ? '바깥 점은 문제, 안쪽 원은 여러 문제에 공통된 원인(CWE)이다. 원을 누르면 그 원인이 있는 문제가 보인다.'
+          : `안쪽 원은 결과가 틀리는 방식(ASTM 오류 범주)이다. 선이 없는 ${none}개는 기록이나 기밀이 훼손되는 문제다.`}
       </p>
       <div className={styles.chips} role="group" aria-label="안쪽 원">
         {(
@@ -475,7 +475,7 @@ function CauseRing({ data, probs, open }: { data: ProblemsData; probs: Prob[]; o
           {!sel && (
             <>
               <p className={styles.small}>
-                원이나 점을 누르면 이어진 문제가 나옵니다. 휠로 확대합니다.
+                원이나 점을 누르면 이어진 문제가 나온다. 휠로 확대한다.
               </p>
               <b>{mode === 'cwe' ? '공통 원인 (문제 많은 순)' : '결과 범주'}</b>
               <ul className={styles.quick}>

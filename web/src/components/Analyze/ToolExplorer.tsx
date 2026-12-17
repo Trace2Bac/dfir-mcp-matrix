@@ -179,7 +179,7 @@ export default function ToolExplorer({
   }, [tools, q]);
 
   if (!tool) {
-    return <p className={styles.notice}>등록된 MCP 도구가 없습니다.</p>;
+    return <p className={styles.notice}>등록된 MCP 도구가 없다.</p>;
   }
   return (
     <div className={styles.explorer}>
@@ -245,7 +245,7 @@ export default function ToolExplorer({
         </p>
         {tool.fn === undefined ? (
           <p className={styles.notice}>
-            함수 없이 등록된 도구(Tool(name=…))라 호출 구조가 없습니다.
+            함수 없이 등록된 도구(Tool(name=…))라 호출 구조가 없다.
           </p>
         ) : (
           <>

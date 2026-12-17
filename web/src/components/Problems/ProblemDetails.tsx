@@ -62,7 +62,7 @@ export function ProblemDetails({ cell, openProblem, openServer, onOpen }: Props)
     <div className={styles.cellPage}>
       <div className={styles.question}>
         <span className={styles.questionLabel}>확인 사항</span>
-        항목의 소제목(1.3.2)마다, 공개 서버에서 관찰된 문제(P1001)를 보여 줍니다. 문제를 누르면 그 문제의 정의와 서버별 사례를 봅니다.
+        항목의 소제목(1.3.2)마다, 공개 서버에서 관찰된 문제(P1001)를 보여 준다. 문제를 누르면 그 문제의 정의와 서버별 사례를 볼 수 있다.
       </div>
       <div className={styles.details}>
         <h2 className={styles.sectionTitle}>소제목과 문제</h2>
@@ -72,7 +72,7 @@ export function ProblemDetails({ cell, openProblem, openServer, onOpen }: Props)
         {cell.heads.map(h => (
           <section key={h.id} className={styles.row}>
             <h3 className={styles.rowTitle}>{h.id} {h.name}</h3>
-            {h.problems.length === 0 && <div className={styles.empty}>이 소제목에 묶은 문제가 없습니다</div>}
+            {h.problems.length === 0 && <div className={styles.empty}>이 소제목에 묶은 문제가 없다</div>}
             {h.problems.map(p => {
               const to = `/${problemPath(cell, p.id)}`;
               return (

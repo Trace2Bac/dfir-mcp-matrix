@@ -63,7 +63,7 @@ export default function ProblemMatrix() {
   const data = useProblemsData();
   const { openCell, openProblem, openServer, open } = useProblemQuery();
   if (!data) {
-    return <div style={{ padding: '2rem', textAlign: 'center' }}>데이터를 불러오는 중입니다...</div>;
+    return <div style={{ padding: '2rem', textAlign: 'center' }}>데이터를 불러오는 중...</div>;
   }
   return (
     <div>

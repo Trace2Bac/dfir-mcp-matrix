@@ -13,7 +13,7 @@ export default function ProblemCell({ id }: { id: string }) {
   const baseUrl = useBaseUrl('/');
   const { organizationName, projectName } = useDocusaurusContext().siteConfig;
   const { openProblem, openServer, open } = useProblemQuery();
-  if (!data) return <div style={{ padding: '1rem 0' }}>데이터를 불러오는 중입니다...</div>;
+  if (!data) return <div style={{ padding: '1rem 0' }}>데이터를 불러오는 중...</div>;
   const cell = data.cells.find(c => c.id === id);
   if (!cell) return null;
   const path = openProblem ? problemPath(cell, openProblem) : null;
