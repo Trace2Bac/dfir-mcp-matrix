@@ -76,6 +76,17 @@ def model_memo(r, poc):
     return text + (f", 유형 {group[1]} {IMPACT[group[1]]}" if group else "")
 
 
+def coverage_memo(r, poc):
+    """PoC가 실행하지 않은 범위: poc.yaml의 한국어 설명(coverage_ko), 없으면 결과에 적힌 영어 설명"""
+    m = re.search(r"^coverage_ko:[ \t]*(.+(?:\n[ \t]+\S.*)*)", poc, re.M)
+    text = re.sub(r"\s*\n\s*", " ", m[1]).strip() if m else ""
+    if text[:1] == '"':
+        text = json.loads(text)
+    elif text[:1] == "'":
+        text = text[1:-1].replace("''", "'")
+    return re.sub(r"^(partial|일부)\s*:\s*", "", text or r["coverage"])
+
+
 def is_poc_link(url):
     """이 스크립트가 넣은 근거인가(bench 사이트의 PoC 화면, 또는 예전 형식인 bench 저장소의 pocs/, manual-pocs/ 폴더)"""
     return url.startswith((SITE_URL + "/", EXP_URL + "/")) or (url.startswith(f"{REPO_URL}/tree/") and ("/pocs/" in url or "/manual-pocs/" in url))
@@ -232,7 +243,7 @@ def main():
                 if r.get("realism"):
                     memo.append(f"조건 {REALISM.get(r['realism'], r['realism'])}")
                 if r.get("coverage") and r["coverage"] != "full":
-                    memo.append("일부만 보임: " + r["coverage"].removeprefix("partial: "))
+                    memo.append("일부만 보임: " + coverage_memo(r, poc))
                 if model_memo(r, poc):
                     memo.append(model_memo(r, poc))
                 rows[where[0]].append({
