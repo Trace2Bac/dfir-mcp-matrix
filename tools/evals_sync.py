@@ -10,7 +10,7 @@ python tools/evals_sync.py <dfir-mcp-standard-docs/L1 경로> [저장소 루트]
 - 구판 보존 문서(부록_기존_검토_기록.md)는 옮기지 않고, 그 링크는 원고 저장소 주소로 바꾼다
 - 원고 사이의 링크(Markdown 링크와 <a href>)를 바뀐 이름에 맞춘다
 - "L1"이라는 이름은 화면에서 뺀다
-- 안내사항은 번호와 미정 항목(제·개정 이력, 버전)을 빼고 라이선스·오류 제보를 링크로 바꾼다
+- 안내사항은 가이드 탭처럼 한 쪽(notice.md)으로 합치고, 미정 항목(제·개정 이력, 버전)을 빼고 라이선스·오류 제보를 링크로 바꾼다
 - 제목 앞에 앵커만 있으면 제목을 맨 앞으로 옮겨 사이드바·쪽 제목에 쓰이게 한다
 """
 import json, os, re, shutil, sys
@@ -155,12 +155,24 @@ for rel, (out, pos) in files.items():
     with open(os.path.join(SRC, rel), encoding="utf-8") as f:
         text = title_first(tidy_notice(rename(fix_links(f.read(), rel)), rel))
     with open(path, "w", encoding="utf-8") as f:
-        slug = "slug: /\n" if out == "notice/index.md" else ""   # 안내사항 목차를 evals/ 첫 화면으로
-        f.write(f"---\nsidebar_position: {pos}\n{slug}---\n\n{text}")
+        f.write(f"---\nsidebar_position: {pos}\n---\n\n{text}")
     if out.endswith("/index.md"):
         folder = os.path.dirname(rel)
         label = "안내사항" if folder == "00_안내사항" else folder.replace("_", " ")
         with open(os.path.join(os.path.dirname(path), "_category_.json"), "w", encoding="utf-8") as f:
             json.dump({"label": label, "position": 1 if folder == "00_안내사항" else chapter(folder) + 1},
                       f, ensure_ascii=False, indent=2)
+# 안내사항은 가이드 탭처럼 한 쪽(notice.md)으로 합치고 evals/ 첫 화면으로 둔다
+parts = []
+for rel in sorted(r for r in files if r.startswith("00_안내사항/") and not r.endswith("README.md")):
+    path = os.path.join(DST, files[rel][0])
+    with open(path, encoding="utf-8") as f:
+        body = f.read().split("---\n", 2)[2]
+    body = re.sub(r"^\[안내사항 목차\]\([^)]*\)\s*\n", "", body, flags=re.M)
+    body = re.sub(r"^## ", "### ", body, flags=re.M)
+    body = re.sub(r"^# (.+)$", lambda m: f"## {len(parts) + 1}. {m.group(1)}", body, count=1, flags=re.M)
+    parts.append(body.strip())
+shutil.rmtree(os.path.join(DST, "notice"))
+with open(os.path.join(DST, "notice.md"), "w", encoding="utf-8") as f:
+    f.write("---\nsidebar_position: 1\nslug: /\n---\n\n# 안내사항\n\n" + "\n\n".join(parts) + "\n")
 print("evals/ <-", SRC, f"({len(files)} files)")
