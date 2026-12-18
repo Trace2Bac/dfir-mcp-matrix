@@ -170,7 +170,7 @@ export function ProblemMapView({ data }: { data: ProblemsData }) {
         <div>
           <h1 className={styles.title}>DFIR MCP 문제 지도</h1>
           <p className={styles.lead}>
-            공개 DFIR MCP 서버 {data.servers.length}개에서 어떤 문제가 관찰됐는지 정리한 지도다. 칸을 누르면 사례가 열린다.
+            공개 DFIR MCP 서버 {data.servers.length}개에서 어떤 문제가 관찰됐는지 정리한 지도
           </p>
         </div>
         <div className={styles.kpis}>
