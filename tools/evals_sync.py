@@ -10,6 +10,7 @@ python tools/evals_sync.py <dfir-mcp-standard-docs/L1 경로> [저장소 루트]
 - 구판 보존 문서(부록_기존_검토_기록.md)는 옮기지 않고, 그 링크는 원고 저장소 주소로 바꾼다
 - 원고 사이의 링크(Markdown 링크와 <a href>)를 바뀐 이름에 맞춘다
 - "L1"이라는 이름은 화면에서 뺀다
+- 제목 앞에 앵커만 있으면 제목을 맨 앞으로 옮겨 사이드바·쪽 제목에 쓰이게 한다
 """
 import json, os, re, shutil, sys
 from urllib.parse import unquote
@@ -100,6 +101,12 @@ def fix_links(text, rel):
     return re.sub(r"\[([^\]]*)\]\(" + DROP + r"\)", r"\1", text)
 
 
+def title_first(text):
+    """제목(# ...) 앞에 앵커(<a id>)만 있으면 제목을 맨 앞으로 옮긴다. Docusaurus는 맨 앞 제목만 쪽 제목으로 쓴다"""
+    m = re.match(r"((?:\s*<a id=\"[^\"]+\"></a>\s*)+)(# [^\n]+\n)", text)
+    return m.group(2) + "\n" + m.group(1).strip() + "\n" + text[m.end():] if m else text
+
+
 def rename(text):
     for a, b in [("| L1 보안평가 안내서 |", "| 보안평가 안내서 |"),
                  ("DFIR MCP L1 평가항목", "DFIR MCP 평가항목")]:
@@ -113,7 +120,7 @@ for rel, (out, pos) in files.items():
     path = os.path.join(DST, out)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(os.path.join(SRC, rel), encoding="utf-8") as f:
-        text = rename(fix_links(f.read(), rel))
+        text = title_first(rename(fix_links(f.read(), rel)))
     with open(path, "w", encoding="utf-8") as f:
         slug = "slug: /\n" if out == "notice/index.md" else ""   # 안내사항 목차를 evals/ 첫 화면으로
         f.write(f"---\nsidebar_position: {pos}\n{slug}---\n\n{text}")
