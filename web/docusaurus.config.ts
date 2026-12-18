@@ -115,6 +115,13 @@ const config: Config = {
           label: 'Guide',
         },
         {
+          type: 'docSidebar',
+          sidebarId: 'evalsSidebar',
+          docsPluginId: 'evals',
+          position: 'left',
+          label: 'Evals',
+        },
+        {
           to: '/analyze',
           label: 'Analyze',
           position: 'left',
@@ -143,6 +150,10 @@ const config: Config = {
             {
               label: 'Guide',
               to: '/guide/',
+            },
+            {
+              label: 'Evals',
+              to: '/evals/',
             },
             {
               label: 'Analyze',
@@ -187,6 +198,18 @@ const config: Config = {
         remarkPlugins: [noSingleTilde, highlightCodePairs],
       },
     ],
+    // 보안평가 안내서(L1). 원고는 dfir-mcp-standard-docs/L1이고 tools/evals_sync.py가 evals/로 옮긴다
+    [
+      '@docusaurus/plugin-content-docs',
+      {
+        id: 'evals',
+        path: '../evals',
+        routeBasePath: 'evals',
+        sidebarPath: './sidebarsEvals.ts',
+        numberPrefixParser: false,
+        remarkPlugins: [noSingleTilde],
+      },
+    ],
     // 문제 매트릭스 화면 데이터(static/data/problems.json)를 problems/_data/problems.json에서 둔다
     problemsDataPlugin,
   ],
@@ -196,9 +219,9 @@ const config: Config = {
       {
         hashed: true,
         language: ["en", "ko"],
-        docsRouteBasePath: ["/problems", "/guide"],
+        docsRouteBasePath: ["/problems", "/guide", "/evals"],
         // hashed 색인 이름은 이 폴더들의 파일로 계산한다. 원본 폴더를 주어야 내용이 바뀔 때 새 색인을 받는다.
-        docsDir: ["../problems", "../guide"],
+        docsDir: ["../problems", "../guide", "../evals"],
         indexBlog: false,
         highlightSearchTermsOnTargetPage: true,
       },
