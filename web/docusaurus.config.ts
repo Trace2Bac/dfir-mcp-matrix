@@ -2,6 +2,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import noSingleTilde from './src/remark/noSingleTilde';
+import highlightCodePairs from './src/remark/highlightCodePairs';
 import problemsDataPlugin from './plugins/problems-data';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
@@ -164,6 +165,12 @@ const config: Config = {
     prism: {
       theme: prismThemes.github,
       darkTheme: prismThemes.dracula,
+      // 가이드 코드 사례: 권장하지 않는 코드와 권장 코드가 다른 줄 표시(highlightCodePairs)
+      magicComments: [
+        {className: 'theme-code-block-highlighted-line', line: 'highlight-next-line', block: {start: 'highlight-start', end: 'highlight-end'}},
+        {className: 'code-line-bad', line: 'bad-line'},
+        {className: 'code-line-good', line: 'good-line'},
+      ],
     },
   } satisfies Preset.ThemeConfig,
   plugins: [
@@ -176,7 +183,8 @@ const config: Config = {
         routeBasePath: 'guide',
         sidebarPath: './sidebarsGuide.ts',
         numberPrefixParser: false,
-        remarkPlugins: [noSingleTilde],
+        // 권장하지 않는 코드와 권장 코드의 다른 줄에 색을 칠한다(src/remark/highlightCodePairs.ts)
+        remarkPlugins: [noSingleTilde, highlightCodePairs],
       },
     ],
     // 문제 매트릭스 화면 데이터(static/data/problems.json)를 problems/_data/problems.json에서 둔다
